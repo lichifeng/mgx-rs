@@ -15,6 +15,12 @@ exclude = ["tests/*", ".vscode/*", "utils/*"]
 
 [lib]
 doctest = false
+crate-type = ["staticlib", "lib"]
+
+[features]
+default = ["draw-map"]
+# Minimap PNG rendering (requires heavy image libraries)
+draw-map = ["dep:image", "dep:imageproc"]
 
 [dependencies]
 anyhow = "1.0"
@@ -23,8 +29,8 @@ chksum-hash-md5 = "0.0.1"
 clap = { version = "4.5", features = ["derive"] }
 encoding_rs = "0.8.35"
 flate2 = "1.1"
-image = "0.25"
-imageproc = "0.26.0"
+image = { version = "0.25", optional = true }
+imageproc = { version = "0.26.0", optional = true }
 phf = { version = "0.13", features = ["macros"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
