@@ -32,13 +32,16 @@ Output: `target/release/mgx.lib` (Windows) or `target/release/libmgx.a` (Unix).
 ### `mgx_parse_file`
 
 ```c
-char* mgx_parse_file(const char* path);
+char* mgx_parse_file(const char* path, const char* lang);
 ```
 
 Parse a recorded game file and return the result as a JSON string.
 
 **Parameters:**
 - `path` — Null-terminated file path to an `.mgl`, `.mgx`, or `.mgz` file.
+- `lang` — Translation language for game identifiers (civ, map, speed, etc.):
+  - `"en"` — English
+  - `NULL`, `""`, or any other value — Chinese (default)
 
 **Returns:**
 - A heap-allocated JSON string on success.
@@ -48,12 +51,17 @@ Parse a recorded game file and return the result as a JSON string.
 The caller owns the returned string and **must** free it with
 [`mgx_free_string`](#mgx_free_string).
 
+> **Note:** Player names, chat messages, and instructions are always decoded
+> from the detected encoding (GBK, Big5, Shift_JIS, etc.) into UTF-8,
+> regardless of the `lang` setting. Only game identifiers (civ, map name,
+> game type, speed, victory condition, etc.) are affected by translation.
+
 ---
 
 ### `mgx_parse_bytes`
 
 ```c
-char* mgx_parse_bytes(const unsigned char* data, size_t len, const char* filename);
+char* mgx_parse_bytes(const unsigned char* data, size_t len, const char* filename, const char* lang);
 ```
 
 Parse a recorded game from an in-memory byte buffer and return the result as a
@@ -64,6 +72,7 @@ JSON string.
 - `len` — Number of bytes in the buffer.
 - `filename` — Null-terminated name for display/metadata purposes; can be
   `NULL` (a default name is used).
+- `lang` — Translation language; see [`mgx_parse_file`](#mgx_parse_file).
 
 **Returns:**
 - A heap-allocated JSON string on success.
@@ -99,7 +108,7 @@ Free a string previously returned by [`mgx_parse_file`](#mgx_parse_file) or
 #include <stdlib.h>
 
 /* mgx API declarations */
-char* mgx_parse_file(const char* path);
+char* mgx_parse_file(const char* path, const char* lang);
 void  mgx_free_string(char* ptr);
 
 int main(int argc, char* argv[]) {
@@ -108,7 +117,8 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    char* json = mgx_parse_file(argv[1]);
+    const char* lang = (argc >= 3) ? argv[2] : "en";
+    char* json = mgx_parse_file(argv[1], lang);
     if (!json) {
         fprintf(stderr, "Failed to parse: %s\n", argv[1]);
         return 1;
@@ -138,8 +148,8 @@ gcc example.c -o example -L. -lmgx -lws2_32 -luserenv -lbcrypt -lntdll
 #include <string>
 
 extern "C" {
-    char* mgx_parse_file(const char* path);
-    char* mgx_parse_bytes(const unsigned char* data, size_t len, const char* filename);
+    char* mgx_parse_file(const char* path, const char* lang);
+    char* mgx_parse_bytes(const unsigned char* data, size_t len, const char* filename, const char* lang);
     void  mgx_free_string(char* ptr);
 }
 
@@ -148,20 +158,17 @@ struct MgxStringDeleter {
 };
 using MgxJson = std::unique_ptr<char, MgxStringDeleter>;
 
-MgxJson parse_file(const std::string& path) {
-    return MgxJson{ mgx_parse_file(path.c_str()) };
+MgxJson parse_file(const std::string& path, const std::string& lang = "en") {
+    return MgxJson{ mgx_parse_file(path.c_str(), lang.c_str()) };
 }
 
-MgxJson parse_bytes(const std::vector<unsigned char>& data, const std::string& name) {
-    return MgxJson{ mgx_parse_bytes(data.data(), data.size(), name.c_str()) };
+MgxJson parse_bytes(const std::vector<unsigned char>& data, const std::string& name, const std::string& lang = "en") {
+    return MgxJson{ mgx_parse_bytes(data.data(), data.size(), name.c_str(), lang.c_str()) };
 }
 
 int main() {
-    auto json = parse_file("game.mgx");
-    if (!json) {
-        std::cerr << "Parse failed\n";
-        return 1;
-    }
+    auto json = parse_file("game.mgx", "zh");  // Chinese translation
+    if (!json) { ... }
     std::cout << json.get() << std::endl;
 }
 ```
