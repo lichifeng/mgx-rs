@@ -4,9 +4,9 @@
 //!
 //! Image output lives in [`crate::draw_map`].
 
+use crate::Record;
 use crate::trans;
 use crate::translations::{en, zh};
-use crate::Record;
 use anyhow::Result;
 use encoding_rs::Encoding;
 use phf::phf_map;
@@ -45,11 +45,7 @@ pub enum Lang {
 impl From<&str> for Lang {
     /// `"en"` selects English, anything else falls back to Chinese.
     fn from(code: &str) -> Self {
-        if code.eq_ignore_ascii_case("en") {
-            Lang::En
-        } else {
-            Lang::Zh
-        }
+        if code.eq_ignore_ascii_case("en") { Lang::En } else { Lang::Zh }
     }
 }
 
@@ -125,15 +121,16 @@ impl Record {
 
 fn clean_player_name(name: String) -> String {
     // Pattern: -beg[hex_digits]end-[actual_name]
-    if name.starts_with("-beg") && name.contains("end-") {
-        if let Some(end_pos) = name.find("end-") {
-            let hex_part = &name[4..end_pos]; // Skip "-beg" prefix
-                                              // Verify hex_part contains only hex digits
-            if hex_part.chars().all(|c| c.is_ascii_hexdigit()) {
-                let actual_name_start = end_pos + 4; // Skip "end-"
-                if actual_name_start < name.len() {
-                    return name[actual_name_start..].to_string();
-                }
+    if name.starts_with("-beg")
+        && name.contains("end-")
+        && let Some(end_pos) = name.find("end-")
+    {
+        let hex_part = &name[4..end_pos]; // Skip "-beg" prefix
+        // Verify hex_part contains only hex digits
+        if hex_part.chars().all(|c| c.is_ascii_hexdigit()) {
+            let actual_name_start = end_pos + 4; // Skip "end-"
+            if actual_name_start < name.len() {
+                return name[actual_name_start..].to_string();
             }
         }
     }
@@ -152,11 +149,7 @@ macro_rules! trans {
                 $crate::Lang::En => en::$string.get(&(*x as i32)),
                 _ => zh::$string.get(&(*x as i32)),
             };
-            if let Some(y) = translated {
-                Some(y.to_string())
-            } else {
-                None
-            }
+            if let Some(y) = translated { Some(y.to_string()) } else { None }
         } else {
             None
         }

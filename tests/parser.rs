@@ -1,6 +1,6 @@
+use mgx::Version;
 use mgx::draw_map;
 use mgx::from_file;
-use mgx::Version;
 
 #[test]
 fn aok_trial_test() {

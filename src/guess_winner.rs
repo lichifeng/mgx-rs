@@ -25,12 +25,11 @@ pub fn guess(rec: &mut Record) -> Result<()> {
             return;
         }
 
-        if let Some(idx) = p.index {
-            if let Some(resign_time) = p.resigned {
-                if resign_time > 0 {
-                    resigned.push(idx);
-                }
-            }
+        if let Some(idx) = p.index
+            && let Some(resign_time) = p.resigned
+            && resign_time > 0
+        {
+            resigned.push(idx);
         }
     });
 

@@ -4,9 +4,9 @@ use crate::guess_winner::guess;
 use crate::guid::calc_guid;
 use crate::record::*;
 use crate::val;
-use anyhow::{anyhow, bail, Ok, Result};
-use flate2::read::ZlibDecoder;
+use anyhow::{Ok, Result, anyhow, bail};
 use flate2::Decompress;
+use flate2::read::ZlibDecoder;
 use md5::{Digest, Md5};
 use std::io::Read;
 

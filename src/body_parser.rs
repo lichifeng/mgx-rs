@@ -3,7 +3,7 @@ use crate::record::Chat;
 use crate::record::Record;
 use crate::record::Version;
 use crate::val;
-use anyhow::{bail, Ok, Result};
+use anyhow::{Ok, Result, bail};
 
 pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Result<()> {
     const OP_COMMAND: i32 = 0x01;
@@ -22,13 +22,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
     const COMMAND_SAVE: u8 = 0x1b;
     const COMMAND_CHAPTER: u8 = 0x20;
 
-    debug_assert!({
-        if b.remain() >= 4 {
-            val!(b.peek_i32()) == OP_SYNC
-        } else {
-            true
-        }
-    });
+    debug_assert!({ if b.remain() >= 4 { val!(b.peek_i32()) == OP_SYNC } else { true } });
 
     while b.remain() >= 8 {
         let op_type = val!(b.get_i32());

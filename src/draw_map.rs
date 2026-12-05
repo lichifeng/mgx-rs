@@ -1,7 +1,7 @@
-use crate::mapcolors::{MAP_COLORS, PLAYER_COLORS};
 use crate::Parser;
 use crate::Record;
-use anyhow::{anyhow, bail, Result};
+use crate::mapcolors::{MAP_COLORS, PLAYER_COLORS};
+use anyhow::{Result, anyhow, bail};
 use image::Rgb;
 use imageproc::drawing::draw_filled_circle_mut;
 

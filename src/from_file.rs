@@ -1,5 +1,5 @@
 use crate::{Parser, Record};
-use anyhow::{anyhow, Result};
+use anyhow::{Result, anyhow};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
