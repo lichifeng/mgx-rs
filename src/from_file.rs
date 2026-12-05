@@ -22,7 +22,7 @@ pub fn from_file(file: &str) -> Result<(Record, Parser<Vec<u8>>)> {
     let last_modified = metadata.modified()?.duration_since(UNIX_EPOCH)?.as_millis();
 
     let mut record = Record::new(filename, buffer.len(), last_modified);
-    let mut parser = Parser::<Vec<u8>>::new(buffer).unwrap();
+    let mut parser = Parser::<Vec<u8>>::new(buffer)?;
     parser.parse_to(&mut record)?;
 
     Ok((record, parser))

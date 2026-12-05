@@ -1,7 +1,5 @@
 use clap::Parser;
-use std::fs::{self, File};
-use std::io::Read;
-use std::path::Path;
+use std::fs;
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
 
@@ -33,49 +31,41 @@ struct Cli {
     body: Option<PathBuf>,
 }
 
+fn fail(message: impl std::fmt::Display) -> ! {
+    eprintln!("Error: {}", message);
+    std::process::exit(1);
+}
+
 fn main() {
     let cli = Cli::parse();
+    let path = cli.record_path.as_path();
 
-    let path = Path::new(cli.record_path.to_str().unwrap());
-    let mut file = File::open(path).unwrap_or_else(|e| {
-        eprintln!("Error opening {}: {}", path.to_string_lossy(), e);
-        std::process::exit(1);
-    });
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer).unwrap();
+    let buffer = fs::read(path).unwrap_or_else(|e| fail(format!("opening {}: {}", path.display(), e)));
 
-    // Get file metadata
-    let metadata = fs::metadata(path).unwrap();
-    let filename = path.file_name().unwrap().to_string_lossy();
-    let last_modified = metadata.modified().unwrap().duration_since(UNIX_EPOCH).unwrap().as_millis();
+    // Get file metadata. A missing timestamp must not abort parsing.
+    let filename =
+        path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
+    let last_modified = fs::metadata(path)
+        .and_then(|metadata| metadata.modified())
+        .ok()
+        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |duration| duration.as_millis());
 
-    let mut rec = mgx::Record::new(filename.into_owned(), buffer.len(), last_modified);
-    let mut parser = mgx::Parser::new(buffer).unwrap();
+    let mut rec = mgx::Record::new(filename, buffer.len(), last_modified);
+    let mut parser = mgx::Parser::new(buffer).unwrap_or_else(|e| fail(e));
 
-    if let Some(header_path) = cli.header {
-        parser.dump_header(header_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error dumping header: {}", e);
-            std::process::exit(1);
-        });
+    if let Some(header_path) = cli.header.as_ref() {
+        parser.dump_header(header_path).unwrap_or_else(|e| fail(format!("dumping header: {}", e)));
     }
 
-    if let Some(body_path) = cli.body {
-        parser.dump_body(body_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error dumping body: {}", e);
-            std::process::exit(1);
-        });
+    if let Some(body_path) = cli.body.as_ref() {
+        parser.dump_body(body_path).unwrap_or_else(|e| fail(format!("dumping body: {}", e)));
     }
 
-    parser.parse_to(&mut rec).unwrap_or_else(|e| {
-        eprintln!("Error: {}", e);
-        std::process::exit(1);
-    });
+    parser.parse_to(&mut rec).unwrap_or_else(|e| fail(e));
 
-    if let Some(map_path) = cli.map {
-        mgx::draw_map(&rec, &parser, map_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error: {}. Remove -m to get available data.", e);
-            std::process::exit(1);
-        });
+    if let Some(map_path) = cli.map.as_ref() {
+        mgx::draw_map(&rec, &parser, map_path).unwrap_or_else(|e| fail(e));
     }
 
     if cli.zh {
@@ -86,15 +76,14 @@ fn main() {
 
     // Print JSON if -j/--json flag is set
     if cli.json {
-        if let Ok(json) = rec.dump_json() {
-            println!("{}", json);
-        } else {
-            eprintln!("Failed to generate JSON output");
+        match rec.dump_json() {
+            Ok(json) => println!("{}", json),
+            Err(e) => fail(format!("generating JSON output: {}", e)),
         }
     } else {
         println!("Filename: {}", rec.filename);
-        println!("   Speed: {}", rec.speed.unwrap_or("N/A".to_string()));
-        println!(" Version: {:?}", rec.ver.unwrap());
+        println!("   Speed: {}", rec.speed.unwrap_or_else(|| "N/A".to_string()));
+        println!(" Version: {}", rec.ver.as_ref().map_or_else(|| "Unknown".to_string(), |v| format!("{:?}", v)));
         println!(
             " Matchup: {}",
             rec.matchup.unwrap_or_default().iter().map(|t| t.to_string()).collect::<Vec<_>>().join("v")
@@ -105,6 +94,6 @@ fn main() {
             (rec.duration / 1000 / 60) % 60,
             (rec.duration / 1000) % 60
         );
-        println!("    GUID: {}", rec.guid.unwrap_or("N/A".to_string()));
+        println!("    GUID: {}", rec.guid.unwrap_or_else(|| "N/A".to_string()));
     }
 }

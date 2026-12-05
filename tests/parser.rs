@@ -12,7 +12,7 @@ fn aok_trial_test() {
     assert_eq!(rec.duration, 1933820);
     assert_eq!(rec.matchup, Some(vec![1, 1, 1]));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -39,7 +39,7 @@ fn aok_test() {
     assert_eq!(rec.matchup, Some(vec![4, 4]));
     assert_eq!(rec.guid, Some("f94380bd153af62786c7ad2a0e01d114".to_string()));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -73,7 +73,7 @@ fn aoc10a_test() {
     let (rec2, _) = from_file(filename2).unwrap();
     assert_eq!(rec2.guid, Some("aead4c4da21c523f458be8e8399227e1".to_string()));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 
     let guid = "ecd4756dc58f671707cfbe18bdd72f71".to_string();
@@ -93,7 +93,7 @@ fn aoc10a_1v7_ai_test() {
     assert_eq!(rec.include_ai, Some(true));
     assert_eq!(rec.matchup, Some(vec![1, 7]));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -120,7 +120,7 @@ fn aoc10c_test() {
     assert_eq!(rec.guid, Some("1e3be847550bcc56008d952c2241e7ff".to_string()));
     assert!(rec.haswinner);
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -130,7 +130,7 @@ fn aoc10c_ai_test() {
     let (rec, parser) = from_file(filename).unwrap();
     assert_eq!(rec.include_ai, Some(true));
     
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -154,7 +154,7 @@ fn up12_ai_test() {
     assert_eq!(rec.matchup, Some(vec![3, 3]));
     assert_eq!(rec.poplimit, Some(1000));
     
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -165,7 +165,7 @@ fn up14_scenario_test() {
     assert!(rec.verscenario.unwrap() - 1.22 < 0.0001);
     assert_eq!(rec.ver, Some(Version::UP14));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
 
@@ -175,7 +175,7 @@ fn up15_test() {
     let (rec, parser) = from_file(filename).unwrap();    
     assert_eq!(rec.ver, Some(Version::UP15));
 
-    draw_map(&rec, &parser, &format!("{}.png", filename)).unwrap();
+    draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 
     // UP15 records often have unexpected bytes(paddings) in body, read operations or some other int data by first 2 bytes(LE)

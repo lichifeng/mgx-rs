@@ -65,7 +65,8 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                                         r.players[slot].castletime = Some(
                                             r.duration
                                                 + match civ_raw {
-                                                    8 => 160000 / 1.10 as u32,
+                                                    // Persians research 10% faster
+                                                    8 => (160000.0 / 1.10) as u32,
                                                     _ => 160000,
                                                 },
                                         )
@@ -78,7 +79,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                                         r.players[slot].imperialtime = Some(
                                             r.duration
                                                 + match civ_raw {
-                                                    8 => 190000 / 1.10 as u32,
+                                                    8 => (190000.0 / 1.10) as u32,
                                                     _ => 190000,
                                                 },
                                         )

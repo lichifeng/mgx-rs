@@ -4,7 +4,7 @@ use crate::guess_winner::guess;
 use crate::guid::calc_guid;
 use crate::record::*;
 use crate::val;
-use anyhow::{bail, Ok, Result};
+use anyhow::{anyhow, bail, Ok, Result};
 use chksum_hash_md5 as md5;
 use flate2::read::ZlibDecoder;
 use flate2::Decompress;
@@ -23,6 +23,9 @@ impl<T: AsRef<[u8]>> Parser<T> {
         let md5 = md5::hash(&src).to_hex_lowercase();
 
         let b = src.as_ref();
+        if b.len() < 8 {
+            bail!("File too small to be a recorded game: {} bytes", b.len());
+        }
         // Sometimes header length is missing(always 0x00), calculate actual header length with decompressed length is more reliable
         let mut rawheader_end = u32::from_le_bytes(b[0..4].try_into()?);
         let nextpos = u32::from_le_bytes(b[4..8].try_into()?);
@@ -38,7 +41,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         }
 
         #[cfg(debug_assertions)]
-        if rawheader_begin == 8 && nextpos > 0 {
+        if rawheader_begin == 8 && nextpos > 0 && (nextpos as usize).saturating_add(8) <= b.len() {
             let mut chapter_buffer = Vec::new();
             match ZlibDecoder::new_with_decompress(&b[nextpos as usize + 8..], Decompress::new(false))
                 .read_to_end(&mut chapter_buffer)
@@ -58,12 +61,12 @@ impl<T: AsRef<[u8]>> Parser<T> {
         Ok(Parser { header, body, md5 })
     }
 
-    pub fn dump_header(&self, filename: &str) -> Result<()> {
+    pub fn dump_header(&self, filename: impl AsRef<std::path::Path>) -> Result<()> {
         std::fs::write(filename, self.header.data())?;
         Ok(())
     }
 
-    pub fn dump_body(&self, filename: &str) -> Result<()> {
+    pub fn dump_body(&self, filename: impl AsRef<std::path::Path>) -> Result<()> {
         std::fs::write(filename, self.body.data())?;
         Ok(())
     }
@@ -75,7 +78,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
 
         let h = &mut self.header;
 
-        let verraw: [u8; 7] = h.current()[0..7].try_into()?;
+        let verraw: [u8; 7] =
+            h.current().get(..7).ok_or_else(|| anyhow!("Header too short to contain a version string"))?.try_into()?;
         r.verraw = Some(String::from_utf8_lossy(&verraw).to_string());
         h.mov(8);
         r.versave = h.get_f32();
@@ -290,10 +294,10 @@ impl<T: AsRef<[u8]>> Parser<T> {
         };
 
         // Locate disabled techs
-        r.debug.disabledtechspos = r.debug.settingspos - 5456;
+        r.debug.disabledtechspos = r.debug.settingspos.saturating_sub(5456);
 
         // Locate victory pos
-        r.debug.victorypos = r.debug.disabledtechspos - 12544 - 44;
+        r.debug.victorypos = r.debug.disabledtechspos.saturating_sub(12544).saturating_sub(44);
 
         // Victory
         h.seek(r.debug.victorypos);
@@ -316,7 +320,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         };
         match h.rfind(&needle, 0..r.debug.victorypos) {
             Some(pos) => {
-                r.debug.scenariopos = pos - 4;
+                r.debug.scenariopos = pos.saturating_sub(4);
             }
             None => bail!("can't find scenariopos"),
         };
@@ -335,7 +339,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
         h.seek(r.debug.initpos);
         h.mov(2 + val!(r.totalplayers) as isize + 36 + 4 + 1);
         h.extract_str_l16();
-        let trail_types: [u8; 6] = h.current()[..6].try_into()?;
+        let trail_types: [u8; 6] =
+            h.current().get(..6).ok_or_else(|| anyhow!("Header too short to read trail types"))?.try_into()?;
 
         h.seek(r.debug.settingspos);
 
@@ -372,7 +377,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
             r.debug.settingspos
         } else {
             h.data().len()
-        } - val!(r.totalplayers) as usize * 1817;
+        }
+        .saturating_sub(val!(r.totalplayers) as usize * 1817);
 
         for i in 1..9 {
             if !r.players[i].isvalid()
@@ -411,8 +417,9 @@ impl<T: AsRef<[u8]>> Parser<T> {
             let idx = val!(r.players[i].index) as usize;
             if playerpos[idx].is_some() && r.players[i].isvalid() {
                 let mut team_members = vec![idx as i32];
-                let pos_my_diplomacy = val!(playerpos[idx]) - (5 + 36);
-                let pos_diplomacy = pos_my_diplomacy - totalplayers; // first one is GAIA
+                let pos_my_diplomacy = val!(playerpos[idx]).saturating_sub(5 + 36);
+                // first one is GAIA
+                let pos_diplomacy = pos_my_diplomacy.saturating_sub(totalplayers);
                 // println!("  my slot: {}, my idx: {}, totalplayers: {}", i, idx, totalplayers);
                 #[allow(clippy::needless_range_loop)]
                 for j in (idx + 1)..totalplayers {
@@ -442,7 +449,10 @@ impl<T: AsRef<[u8]>> Parser<T> {
 
         // Init data
         for i in 0..9 {
-            let pos_by_idx = r.debug.playerinitpos_by_idx[val!(r.players[i].index) as usize];
+            let pos_by_idx = r.players[i]
+                .index
+                .and_then(|idx| usize::try_from(idx).ok())
+                .and_then(|idx| r.debug.playerinitpos_by_idx.get(idx).copied().flatten());
             // Which is put before '&&' makes a difference
             if r.players[i].isvalid() && pos_by_idx.is_some() {
                 h.seek(val!(pos_by_idx));
@@ -505,27 +515,35 @@ impl<T: AsRef<[u8]>> Parser<T> {
             b.mov(16);
         }
 
-        let mut next_chapter_pos = u32::from_le_bytes(b.src.as_ref()[4..8].try_into()?);
+        // Chapter offsets are stored at absolute positions 4..8 of the source buffer.
+        let src_bytes = b.src.as_ref();
+        let mut next_chapter_pos =
+            if src_bytes.len() >= 8 { u32::from_le_bytes(src_bytes[4..8].try_into()?) } else { 0 };
         if r.ver == Some(Version::AoK) || r.ver == Some(Version::AoKTrial) || next_chapter_pos == 0 {
             parse_body(b, r)?;
         } else {
+            let src_len = b.src.as_ref().len();
             let mut start = b.pos_in_data + b.offset;
-            let mut end = next_chapter_pos as usize;
+            let mut end = (next_chapter_pos as usize).min(src_len);
             loop {
+                if start >= end {
+                    break;
+                }
                 let body_slice = b.src.as_ref()[start..end].to_vec();
                 let mut slice_stream = StreamCursor::new(body_slice, 0);
                 parse_body(&mut slice_stream, r)?;
 
-                if end >= b.src.as_ref().len() {
+                // Need 8 bytes to read the next chapter offsets
+                if end + 8 > src_len {
                     break;
                 }
 
                 start = u32::from_le_bytes(b.src.as_ref()[end..end + 4].try_into()?) as usize;
                 next_chapter_pos = u32::from_le_bytes(b.src.as_ref()[end + 4..end + 8].try_into()?);
                 if next_chapter_pos == 0 {
-                    end = b.src.as_ref().len();
+                    end = src_len;
                 } else {
-                    end = next_chapter_pos as usize;
+                    end = (next_chapter_pos as usize).min(src_len);
                 }
             }
         }
