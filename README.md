@@ -14,8 +14,8 @@ and can render a minimap PNG. It is available both as a Rust library and as a sm
 | HD Edition / Definitive Edition | `.aoe2record` | detected and rejected |
 
 Multi-chapter recordings are supported. Damaged recordings (truncated, zero-padded or
-with a downloaded error page glued to the body) are parsed best-effort in release builds;
-see `Parser::parse_to` below.
+carrying trailing non-game data) are parsed best-effort in release builds; see
+`Parser::parse_to` below.
 
 ## Requirements
 

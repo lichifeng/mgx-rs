@@ -2,11 +2,11 @@
 //!
 //! # Debug vs release behaviour (intentional)
 //!
-//! Recordings users upload are often damaged: truncated, zero-padded, or with a
-//! downloaded error page glued to the body. **Release** builds are meant to stay
-//! tolerant and extract whatever is left of such a file. **Debug** builds act as
-//! a development probe instead: they `bail!` at the exact offset of an anomaly,
-//! which is how the fixtures under `tests/recs/bugs/` were diagnosed (see e.g.
+//! Recordings can be damaged: truncated, zero-padded, or carrying trailing
+//! non-game data. **Release** builds are meant to stay tolerant and extract
+//! whatever is left of such a file. **Debug** builds act as a development probe
+//! instead: they `bail!` at the exact offset of an anomaly, which is how the
+//! fixtures under `tests/recs/bugs/` were diagnosed (see e.g.
 //! `bad_sync_data_at_7272_of_body.mgz` and its `@bodypos: 7272` error).
 //!
 //! So the `#[cfg(debug_assertions)] bail!` below is deliberate, not an oversight.
