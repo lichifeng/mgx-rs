@@ -451,6 +451,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "mgx-wasm"
+version = "0.2.0"
+dependencies = [
+ "mgx",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "miniz_oxide"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"

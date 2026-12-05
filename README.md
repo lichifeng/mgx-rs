@@ -57,6 +57,19 @@ mgx game.mgz -m map.png           # minimap (PNG output only)
 mgx game.mgz --header h.bin --body b.bin   # raw sections, useful when debugging
 ```
 
+## Web demo
+
+`demo/` contains a static page that parses recordings entirely in the browser via
+WebAssembly — the file never leaves the machine:
+
+```sh
+python -m http.server 8000 --directory demo
+# open http://localhost:8000/
+```
+
+Drop a `.mgx` / `.mgz` / `.mgl` file to see the summary, players, raw JSON and the
+minimap. Rebuild the wasm package with `./demo/build.sh`; see `demo/README.md`.
+
 ## Library
 
 Add the crate:

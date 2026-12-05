@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>mgx — AoE2 recorded game parser</title>
+    <meta name="description" content="Parse Age of Empires II recorded games in your browser with WebAssembly." />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>mgx</h1>
+      <p class="tagline">Age of Empires II recorded game parser — running in your browser.</p>
+      <p class="privacy">The file is parsed locally with WebAssembly and never uploaded.</p>
+    </header>
+
+    <main>
+      <section class="drop" id="drop">
+        <input type="file" id="file" accept=".mgx,.mgz,.mgl,.aoe2record" hidden />
+        <label for="file" id="drop-label">
+          <span class="drop-title">Choose a recording</span>
+          <span class="drop-hint">or drop a <code>.mgx</code> / <code>.mgz</code> / <code>.mgl</code> file here</span>
+        </label>
+
+        <div class="options">
+          <label>
+            Translation
+            <select id="lang">
+              <option value="en" selected>English</option>
+              <option value="zh">中文</option>
+            </select>
+          </label>
+          <label class="checkbox">
+            <input type="checkbox" id="auto-map" checked />
+            Render minimap
+          </label>
+        </div>
+      </section>
+
+      <div id="status" class="status" hidden></div>
+      <div id="error" class="error" hidden></div>
+
+      <section id="result" hidden>
+        <h2>Summary</h2>
+        <div id="summary" class="cards"></div>
+
+        <h2>Players</h2>
+        <div class="table-wrap">
+          <table id="players">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Name</th>
+                <th>Civilization</th>
+                <th>Team</th>
+                <th>Winner</th>
+                <th>Resigned</th>
+                <th>Feudal</th>
+                <th>Castle</th>
+                <th>Imperial</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+
+        <h2>Minimap</h2>
+        <div id="map-wrap" class="map-wrap">
+          <p class="muted" id="map-placeholder">Rendered together with the recording.</p>
+          <img id="map" alt="Minimap of the recorded game" hidden />
+        </div>
+
+        <details>
+          <summary>Raw JSON</summary>
+          <pre id="json"></pre>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      <span>
+        parsed with mgx <span id="version">…</span> ·
+        <a href="https://github.com/lichifeng/mgx-rs">source code</a>
+      </span>
+    </footer>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
