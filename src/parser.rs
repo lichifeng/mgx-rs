@@ -232,7 +232,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         }
 
         // Find trigger
-        let needle = vec![0x9a, 0x99, 0x99, 0x99, 0x99, 0x99, 0xf9, 0x3f];
+        let needle = [0x9a, 0x99, 0x99, 0x99, 0x99, 0x99, 0xf9, 0x3f];
         match h.rfind(&needle, 0..h.data().len()) {
             Some(pos) => r.debug.triggerpos = pos + needle.len(),
             None => bail!("can't find triggerpos"),
@@ -306,7 +306,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         }
 
         // Find game settings
-        let needle = vec![0x9d, 0xff, 0xff, 0xff];
+        let needle = [0x9d, 0xff, 0xff, 0xff];
         match h.rfind(&needle, 0..r.debug.triggerpos) {
             Some(pos) => r.debug.settingspos = pos,
             None => bail!("can't find settingspos"),
@@ -344,11 +344,11 @@ impl<T: AsRef<[u8]>> Parser<T> {
         r.time2win_raw = h.get_i32();
 
         // Find scenario pos
-        let needle = match &r.ver {
-            Some(Version::AoK) | Some(Version::AoKTrial) => vec![0x9a, 0x99, 0x99, 0x3f], // float 1.20
-            _ => vec![0xf6, 0x28, 0x9c, 0x3f],                                            // float 1.22
+        let needle: &[u8] = match &r.ver {
+            Some(Version::AoK) | Some(Version::AoKTrial) => &[0x9a, 0x99, 0x99, 0x3f], // float 1.20
+            _ => &[0xf6, 0x28, 0x9c, 0x3f],                                            // float 1.22
         };
-        match h.rfind(&needle, 0..r.debug.victorypos) {
+        match h.rfind(needle, 0..r.debug.victorypos) {
             Some(pos) => {
                 r.debug.scenariopos =
                     pos.checked_sub(4).ok_or_else(|| anyhow!("cannot locate scenario data, match at {}", pos))?;
@@ -421,7 +421,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
                 continue;
             }
 
-            if let Some(needle) = init_search_needles.get(i).cloned() {
+            if let Some(needle) = init_search_needles.get(i) {
                 let pos = h.find(needle, easy_skip_start..search_end_pos);
                 if pos.is_some() {
                     r.debug.playerinitpos_by_idx[val!(r.players[i].index) as usize] = pos;
@@ -431,7 +431,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
                     // print a hint only in debug mode
                     #[cfg(debug_assertions)]
                     {
-                        println!("Player {} not found, needle: {:02x?}", i, init_search_needles.get(i).cloned());
+                        println!("Player {} not found, needle: {:02x?}", i, init_search_needles.get(i));
                     }
                 }
             }

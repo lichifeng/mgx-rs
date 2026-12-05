@@ -88,8 +88,9 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
 
     /// `range` is the range in the actual data stream.
     /// Out-of-range bounds are clamped to the available data instead of panicking.
-    pub fn find(&self, needle: Vec<u8>, range: Range<usize>) -> Option<usize> {
-        let bmb = BMByte::from(&needle)?;
+    /// The needle is borrowed: callers no longer have to allocate a `Vec`.
+    pub fn find(&self, needle: &[u8], range: Range<usize>) -> Option<usize> {
+        let bmb = BMByte::from(SearchableU8::from(needle))?;
         let data = self.data();
         let start = range.start.min(data.len());
         let end = range.end.min(data.len());
@@ -101,8 +102,8 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
 
     /// `range` is the range in the actual data stream.
     /// Out-of-range bounds are clamped to the available data instead of panicking.
-    pub fn rfind(&self, needle: &Vec<u8>, range: Range<usize>) -> Option<usize> {
-        let bmb = BMByte::from(needle)?;
+    pub fn rfind(&self, needle: &[u8], range: Range<usize>) -> Option<usize> {
+        let bmb = BMByte::from(SearchableU8::from(needle))?;
         let data = self.data();
         let start = range.start.min(data.len());
         let end = range.end.min(data.len());
