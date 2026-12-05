@@ -1,12 +1,12 @@
+use mgx::draw_map;
 use mgx::from_file;
 use mgx::Version;
-use mgx::draw_map;
 
 #[test]
 fn aok_trial_test() {
     let filename = "tests/recs/aok_trial.mgl";
     let (rec, parser) = from_file(filename).unwrap();
-    
+
     assert_eq!(rec.guid, Some("6603ada367f5c73b9179960c955786ee".to_string()));
     assert_eq!(rec.ver, Some(Version::AoKTrial));
     assert_eq!(rec.duration, 1933820);
@@ -129,7 +129,7 @@ fn aoc10c_ai_test() {
     let filename = "tests/recs/aoc10c_with_AI.mgx";
     let (rec, parser) = from_file(filename).unwrap();
     assert_eq!(rec.include_ai, Some(true));
-    
+
     draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
@@ -153,7 +153,7 @@ fn up12_ai_test() {
     assert_eq!(rec.include_ai, Some(true));
     assert_eq!(rec.matchup, Some(vec![3, 3]));
     assert_eq!(rec.poplimit, Some(1000));
-    
+
     draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
     std::fs::remove_file(format!("{}.png", filename)).unwrap();
 }
@@ -172,7 +172,7 @@ fn up14_scenario_test() {
 #[test]
 fn up15_test() {
     let filename = "tests/recs/up1.5.mgz";
-    let (rec, parser) = from_file(filename).unwrap();    
+    let (rec, parser) = from_file(filename).unwrap();
     assert_eq!(rec.ver, Some(Version::UP15));
 
     draw_map(&rec, &parser, format!("{}.png", filename)).unwrap();
@@ -227,15 +227,22 @@ fn resign_info_test() {
     let (rec, _) = from_file(filename).unwrap();
     assert_eq!(rec.matchup, Some(vec![3, 3]));
     assert!(rec.haswinner);
-    assert!(rec.players[2].resigned.is_some() && rec.players[4].resigned.is_some() && rec.players[7].resigned.is_some());
-    assert!(rec.players[1].winner.unwrap() && rec.players[1].winner.unwrap() && rec.players[5].winner.unwrap() && rec.players[6].winner.unwrap());
+    assert!(
+        rec.players[2].resigned.is_some() && rec.players[4].resigned.is_some() && rec.players[7].resigned.is_some()
+    );
+    assert!(
+        rec.players[1].winner.unwrap()
+            && rec.players[1].winner.unwrap()
+            && rec.players[5].winner.unwrap()
+            && rec.players[6].winner.unwrap()
+    );
 }
 
 #[test]
 fn next_chapter_test() {
     //! This record has no header length(0x00 0x00 0x00 0x00)
     let filename = "tests/recs/next_chapter_1.mgx";
-    let (rec, _) = from_file(filename).unwrap();    
+    let (rec, _) = from_file(filename).unwrap();
     assert_eq!(rec.ver, Some(Version::AoC10c));
     assert_eq!(rec.duration, 3179880);
 }

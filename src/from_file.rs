@@ -1,5 +1,5 @@
 use crate::{Parser, Record};
-use anyhow::{Result, anyhow};
+use anyhow::{anyhow, Result};
 use std::fs::{self, File};
 use std::io::Read;
 use std::path::Path;
@@ -14,7 +14,8 @@ pub fn from_file(file: &str) -> Result<(Record, Parser<Vec<u8>>)> {
 
     // Get file metadata
     let metadata = fs::metadata(path)?;
-    let filename = path.file_name()
+    let filename = path
+        .file_name()
         .ok_or_else(|| anyhow!("Failed to get file name"))?
         .to_str()
         .ok_or_else(|| anyhow!("Failed to convert file name to &str"))?

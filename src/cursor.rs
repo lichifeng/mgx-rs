@@ -151,9 +151,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     let result = u16::from_le_bytes(bytes);
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }
@@ -177,9 +175,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     self.pos_in_data += 2;
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }
@@ -195,9 +191,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     self.pos_in_data += 4;
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }
@@ -212,9 +206,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     let result = u32::from_le_bytes(bytes);
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }
@@ -237,9 +229,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     let result = i32::from_le_bytes(bytes);
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }
@@ -254,9 +244,7 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
                     let result = f32::from_le_bytes(bytes);
                     Some(result)
                 }
-                Err(_) => {
-                    None
-                }
+                Err(_) => None,
             }
         }
     }

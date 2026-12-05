@@ -55,7 +55,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                         let idx = val!(b.get_i8());
                         b.mov(1);
                         let techid = val!(b.get_i16());
-                        
+
                         // Find the slot by matching player index
                         if let Some(slot) = r.players.iter().position(|p| p.index == Some(idx as i32)) {
                             match techid {
