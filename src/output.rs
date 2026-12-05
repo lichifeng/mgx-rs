@@ -5,11 +5,26 @@
 //! Image output lives in [`crate::draw_map`].
 
 use crate::Record;
-use crate::trans;
 use crate::translations::{en, zh};
 use anyhow::Result;
 use encoding_rs::Encoding;
 use phf::phf_map;
+
+/// Translates a raw value to a human-readable string.
+/// Module-private: relies on the `en`/`zh` maps imported above.
+macro_rules! trans {
+    ($raw:expr, $lang:expr, $string:ident) => {
+        if let Some(x) = $raw.as_ref() {
+            let translated = match $lang {
+                Lang::En => en::$string.get(&(*x as i32)),
+                _ => zh::$string.get(&(*x as i32)),
+            };
+            if let Some(y) = translated { Some(y.to_string()) } else { None }
+        } else {
+            None
+        }
+    };
+}
 
 static ENCODING_MAP: phf::Map<&'static [u8], &'static str> = phf_map! {
     b"\xb5\xd8\xcd\xbc\xc0\xe0\xb1\xf0" => "GBK",           // kZh
@@ -137,23 +152,6 @@ fn clean_player_name(name: String) -> String {
 
     // If no pattern found, return original name
     name
-}
-
-/// Translates a raw value to a human-readable string
-#[doc(hidden)]
-#[macro_export]
-macro_rules! trans {
-    ($raw:expr, $lang:expr, $string:ident) => {
-        if let Some(x) = $raw.as_ref() {
-            let translated = match $lang {
-                $crate::Lang::En => en::$string.get(&(*x as i32)),
-                _ => zh::$string.get(&(*x as i32)),
-            };
-            if let Some(y) = translated { Some(y.to_string()) } else { None }
-        } else {
-            None
-        }
-    };
 }
 
 #[cfg(test)]

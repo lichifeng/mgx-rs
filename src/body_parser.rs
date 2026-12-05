@@ -2,7 +2,7 @@ use crate::cursor::StreamCursor;
 use crate::record::Chat;
 use crate::record::Record;
 use crate::record::Version;
-use crate::val;
+use crate::record::val;
 use anyhow::{Ok, Result, bail};
 
 pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Result<()> {

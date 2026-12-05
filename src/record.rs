@@ -1,9 +1,10 @@
 use serde::Serialize;
 use std::fmt::Debug;
 
-/// Get value from `Option<T>` if it's Some and `anyhow::bail!` if `None`
-#[doc(hidden)]
-#[macro_export]
+/// Get value from `Option<T>` if it's Some and return an error if `None`.
+///
+/// Crate-internal: expands to `bail!`, so the calling module must have
+/// `anyhow::bail` in scope.
 macro_rules! val {
     ($x:expr) => {
         match $x {
@@ -12,6 +13,8 @@ macro_rules! val {
         }
     };
 }
+
+pub(crate) use val;
 
 /// Store information of this game extracted from the recorded game. Most fields will be `None` if not present in the recorded game or exception occurs during parsing
 #[derive(Debug, Serialize, Default)]
