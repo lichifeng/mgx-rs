@@ -13,5 +13,5 @@ pub use record::*;
 mod body_parser;
 mod guess_winner;
 mod guid;
-mod render;
+mod output;
 mod translations;

@@ -1,3 +1,9 @@
+//! Turns a parsed [`Record`] into human-readable output: detects the text
+//! encoding used by the recording, decodes the raw strings, translates numeric
+//! ids (civilization, map, speed, ...) and serializes the record to JSON.
+//!
+//! Image output lives in [`crate::draw_map`].
+
 use crate::trans;
 use crate::translations::{en, zh};
 use crate::Record;

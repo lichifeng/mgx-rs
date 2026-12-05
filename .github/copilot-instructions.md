@@ -39,7 +39,7 @@ Common methods: `get_u8/i8/u16/i16/u32/i32/f32`, `get_str_fixed`, `get_bytes`, `
 Version is determined by checking `verraw` header bytes and `verlog` body values. See `src/parser.rs` lines 75-110 for version detection logic. Handle version-specific behavior with match statements on `r.ver`.
 
 ### Text Encoding
-Game strings use region-specific encodings detected via pattern matching in `instructions_raw` (see `ENCODING_MAP` in `src/render.rs`). Always call `convert_encoding()` before accessing decoded text fields. Fallback is GBK.
+Game strings use region-specific encodings detected via pattern matching in `instructions_raw` (see `ENCODING_MAP` in `src/output.rs`). Always call `convert_encoding()` before accessing decoded text fields. Fallback is GBK.
 
 ### Translation System
 Numeric IDs are translated using the `trans!()` macro with PHF maps in `src/translations/{en,zh}.rs`. Example:
