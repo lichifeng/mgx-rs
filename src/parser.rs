@@ -10,6 +10,21 @@ use flate2::read::ZlibDecoder;
 use flate2::Decompress;
 use std::io::Read;
 
+/// Recorded games store item counts as plain integers. A corrupt byte can turn
+/// such a count into billions, which would make the parser loop for hours, so
+/// every count is checked against the data that is actually left: an item can
+/// never consume fewer than `min_item_size` bytes.
+fn checked_count(count: i64, remaining: usize, min_item_size: usize, what: &str) -> Result<usize> {
+    if count <= 0 {
+        return Ok(0);
+    }
+    let count = count as usize;
+    if count.saturating_mul(min_item_size) > remaining {
+        bail!("{} count {} exceeds the remaining {} bytes", what, count, remaining);
+    }
+    Ok(count)
+}
+
 /// Recorded game parser. Used to parse recorded game file
 pub struct Parser<T: AsRef<[u8]>> {
     pub header: StreamCursor<Vec<u8>>,
@@ -180,9 +195,9 @@ impl<T: AsRef<[u8]>> Parser<T> {
             bail!("Map is not square");
         }
 
-        let num_mapzones = val!(h.get_i32());
+        let num_mapzones = checked_count(val!(h.get_i32()) as i64, h.remain(), 1, "map zone")?;
         let map_bits: isize = (val!(r.mapx) * val!(r.mapy)) as isize;
-        for _ in 0..num_mapzones as usize {
+        for _ in 0..num_mapzones {
             h.mov(1275 + map_bits);
             let num_floats = val!(h.get_i32());
             h.mov(num_floats as isize * 4 + 4);
@@ -194,7 +209,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
 
         let maptile_type: isize = if val!(h.peek_u8()) == 255 { 4 } else { 2 };
         h.mov(map_bits * maptile_type);
-        let num_data = val!(h.get_i32()) as isize;
+        let num_data = checked_count(val!(h.get_i32()) as i64, h.remain(), 4, "map data block")? as isize;
         h.mov(4 + num_data * 4);
         for _ in 0..num_data {
             let num_obstructions = val!(h.get_i32()) as isize;
@@ -222,7 +237,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         // Skip trigger
         h.seek(r.debug.triggerpos);
         h.mov(1);
-        let num_triggers = val!(h.get_i32());
+        let num_triggers = checked_count(val!(h.get_i32()) as i64, h.remain(), 10, "trigger")?;
         for _ in 0..num_triggers {
             h.mov(18); // 4 + (2 * 1) + (3 * 4)
             let description_len = val!(h.get_i32());
@@ -233,7 +248,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
             if name_len > 0 {
                 h.mov(name_len as isize);
             }
-            let num_effects = val!(h.get_i32());
+            let num_effects = checked_count(val!(h.get_i32()) as i64, h.remain(), 8, "trigger effect")?;
             for _ in 0..num_effects {
                 h.mov(24);
                 let mut num_selected_objs = val!(h.get_i32());
@@ -276,7 +291,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
             r.gametype_raw = h.get_u8();
             r.lockdiplomacy = h.get_bool(1);
 
-            let totalchats = val!(h.get_i32());
+            let totalchats = checked_count(val!(h.get_i32()) as i64, h.remain(), 4, "lobby chat")?;
             for _ in 0..totalchats {
                 if h.peek_i32() == Some(0) {
                     h.mov(4);
@@ -293,11 +308,22 @@ impl<T: AsRef<[u8]>> Parser<T> {
             None => bail!("can't find settingspos"),
         };
 
-        // Locate disabled techs
-        r.debug.disabledtechspos = r.debug.settingspos.saturating_sub(5456);
+        // Locate disabled techs. These offsets are relative to the settings anchor;
+        // if the anchor does not fit, the header layout is not one we understand and
+        // seeking to a bogus offset would silently produce wrong data.
+        r.debug.disabledtechspos = r
+            .debug
+            .settingspos
+            .checked_sub(5456)
+            .ok_or_else(|| anyhow!("cannot locate disabled techs, settings anchor at {}", r.debug.settingspos))?;
 
         // Locate victory pos
-        r.debug.victorypos = r.debug.disabledtechspos.saturating_sub(12544).saturating_sub(44);
+        r.debug.victorypos = r
+            .debug
+            .disabledtechspos
+            .checked_sub(12544)
+            .and_then(|pos| pos.checked_sub(44))
+            .ok_or_else(|| anyhow!("cannot locate victory settings"))?;
 
         // Victory
         h.seek(r.debug.victorypos);
@@ -320,7 +346,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
         };
         match h.rfind(&needle, 0..r.debug.victorypos) {
             Some(pos) => {
-                r.debug.scenariopos = pos.saturating_sub(4);
+                r.debug.scenariopos =
+                    pos.checked_sub(4).ok_or_else(|| anyhow!("cannot locate scenario data, match at {}", pos))?;
             }
             None => bail!("can't find scenariopos"),
         };
@@ -417,9 +444,13 @@ impl<T: AsRef<[u8]>> Parser<T> {
             let idx = val!(r.players[i].index) as usize;
             if playerpos[idx].is_some() && r.players[i].isvalid() {
                 let mut team_members = vec![idx as i32];
-                let pos_my_diplomacy = val!(playerpos[idx]).saturating_sub(5 + 36);
+                let Some(pos_my_diplomacy) = val!(playerpos[idx]).checked_sub(5 + 36) else {
+                    continue;
+                };
                 // first one is GAIA
-                let pos_diplomacy = pos_my_diplomacy.saturating_sub(totalplayers);
+                let Some(pos_diplomacy) = pos_my_diplomacy.checked_sub(totalplayers) else {
+                    continue;
+                };
                 // println!("  my slot: {}, my idx: {}, totalplayers: {}", i, idx, totalplayers);
                 #[allow(clippy::needless_range_loop)]
                 for j in (idx + 1)..totalplayers {
@@ -525,10 +556,14 @@ impl<T: AsRef<[u8]>> Parser<T> {
             let src_len = b.src.as_ref().len();
             let mut start = b.pos_in_data + b.offset;
             let mut end = (next_chapter_pos as usize).min(src_len);
+            let mut last_end = 0usize;
             loop {
-                if start >= end {
+                // Each chapter must move forward; a corrupt offset table can point
+                // back into an already parsed chapter and loop forever.
+                if start >= end || end <= last_end {
                     break;
                 }
+                last_end = end;
                 let body_slice = b.src.as_ref()[start..end].to_vec();
                 let mut slice_stream = StreamCursor::new(body_slice, 0);
                 parse_body(&mut slice_stream, r)?;
@@ -552,5 +587,21 @@ impl<T: AsRef<[u8]>> Parser<T> {
         guess(r)?;
 
         Ok(self)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::checked_count;
+
+    #[test]
+    fn count_cannot_exceed_remaining_bytes() {
+        // A single corrupt byte used to turn a chat count into 1.27 billion iterations.
+        assert!(checked_count(1_275_068_466, 200, 4, "lobby chat").is_err());
+        assert!(checked_count(i64::MAX, 200, 4, "lobby chat").is_err());
+        // Counts that fit are returned as-is.
+        assert_eq!(checked_count(3, 200, 4, "lobby chat").unwrap(), 3);
+        // A negative count means "nothing to read" instead of a huge usize loop.
+        assert_eq!(checked_count(-1, 200, 4, "lobby chat").unwrap(), 0);
     }
 }
