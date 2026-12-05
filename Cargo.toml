@@ -20,11 +20,11 @@ doctest = false
 anyhow = "1.0"
 boyer-moore-magiclen = "0.2"
 chksum-hash-md5 = "0.0.1"
-clap = { version = "4.5", features = ["derive"] }
-encoding_rs = "0.8.35"
+clap = { version = "4.6", features = ["derive"] }
+encoding_rs = "0.8"
 flate2 = "1.1"
-image = "0.25"
-imageproc = "0.26.0"
-phf = { version = "0.13", features = ["macros"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+imageproc = { version = "0.27", default-features = false }
+phf = { version = "0.14", features = ["macros"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
