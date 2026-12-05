@@ -6,7 +6,10 @@ use anyhow::{Result, anyhow, bail};
 use image::Rgb;
 use imageproc::drawing::draw_filled_circle_mut;
 
-/// Generate minimap from map data. Save it to `savename.png`
+/// Generate the minimap from map data and save it as a PNG.
+///
+/// The image is rotated 45° and squashed to 50% height, like the in-game map;
+/// the area outside the diamond is transparent.
 pub fn draw_map<T: AsRef<[u8]>>(
     rec: &Record,
     parser: &Parser<T>,
@@ -25,12 +28,12 @@ pub fn draw_map_png<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> crate::
     let img = render_map(rec, parser).map_err(Error::from)?;
 
     let mut cursor = std::io::Cursor::new(Vec::new());
-    image::DynamicImage::ImageRgb8(img).write_to(&mut cursor, image::ImageFormat::Png).map_err(Error::from)?;
+    image::DynamicImage::ImageRgba8(img).write_to(&mut cursor, image::ImageFormat::Png).map_err(Error::from)?;
     Ok(cursor.into_inner())
 }
 
 /// Build the minimap image from the parsed map data.
-fn render_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> Result<image::RgbImage> {
+fn render_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> Result<image::RgbaImage> {
     let offset = rec.debug.mappos.ok_or_else(|| anyhow!("No offset"))?;
 
     let src_width = rec.mapx.ok_or_else(|| anyhow!("No mapx"))? as u32;
@@ -88,5 +91,68 @@ fn render_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> Result<image:
         }
     }
 
-    Ok(img)
+    Ok(isometric(&img))
+}
+
+/// Turn the top-down map into the in-game minimap shape: rotate by 45° and
+/// squash the height to 50% (the classic 2:1 diamond). Corners outside the
+/// diamond stay transparent.
+fn isometric(src: &image::RgbImage) -> image::RgbaImage {
+    let width = src.width() as f32;
+    let height = src.height() as f32;
+
+    let diagonal = (width.max(height) * std::f32::consts::SQRT_2).ceil();
+    let out_width = diagonal as u32;
+    let out_height = (diagonal * 0.5).ceil().max(1.0) as u32;
+    // Output rows cover two rows of the rotated square (the 50% squash).
+    let squash = diagonal / out_height as f32;
+
+    let mut out = image::RgbaImage::new(out_width, out_height);
+    let half = diagonal / 2.0;
+
+    for (u, v, pixel) in out.enumerate_pixels_mut() {
+        // Undo the vertical squash, then the 45° rotation (inverse mapping).
+        let x_rot = u as f32 + 0.5;
+        let y_rot = (v as f32 + 0.5) * squash;
+        let dx = x_rot - half;
+        let dy = y_rot - half;
+
+        let src_x = width / 2.0 + (dx + dy) * std::f32::consts::FRAC_1_SQRT_2;
+        let src_y = height / 2.0 + (dy - dx) * std::f32::consts::FRAC_1_SQRT_2;
+
+        *pixel = match sample_bilinear(src, src_x, src_y) {
+            Some([r, g, b]) => image::Rgba([r, g, b, 255]),
+            None => image::Rgba([0, 0, 0, 0]),
+        };
+    }
+
+    out
+}
+
+fn sample_bilinear(src: &image::RgbImage, x: f32, y: f32) -> Option<[u8; 3]> {
+    let width = src.width() as f32;
+    let height = src.height() as f32;
+    if x < 0.0 || y < 0.0 || x >= width || y >= height {
+        return None;
+    }
+
+    let x0 = x.floor() as u32;
+    let y0 = y.floor() as u32;
+    let x1 = (x0 + 1).min(src.width() - 1);
+    let y1 = (y0 + 1).min(src.height() - 1);
+    let fx = x - x0 as f32;
+    let fy = y - y0 as f32;
+
+    let p00 = src.get_pixel(x0, y0).0;
+    let p10 = src.get_pixel(x1, y0).0;
+    let p01 = src.get_pixel(x0, y1).0;
+    let p11 = src.get_pixel(x1, y1).0;
+
+    let mut out = [0u8; 3];
+    for channel in 0..3 {
+        let top = p00[channel] as f32 * (1.0 - fx) + p10[channel] as f32 * fx;
+        let bottom = p01[channel] as f32 * (1.0 - fx) + p11[channel] as f32 * fx;
+        out[channel] = (top * (1.0 - fy) + bottom * fy).round().clamp(0.0, 255.0) as u8;
+    }
+    Some(out)
 }

@@ -71,6 +71,8 @@ function renderPlayers(record) {
   tbody.replaceChildren();
 
   for (const player of record.players ?? []) {
+    // Slot 0 is GAIA, the neutral "player" that owns animals and relics.
+    if (player.slot === 0) continue;
     if (player.index === null && !player.name && !player.civ) continue;
     const row = document.createElement('tr');
 

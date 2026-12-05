@@ -351,6 +351,12 @@ fn draw_map_png_matches_file_output() {
     let png = mgx::draw_map_png(&rec, &parser).unwrap();
     assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "not a PNG");
 
+    // In-game minimap shape: a 2:1 diamond with transparent corners.
+    let decoded = image::load_from_memory(&png).unwrap().to_rgba8();
+    assert!(decoded.width() > decoded.height(), "minimap should be wider than tall");
+    assert_eq!(decoded.get_pixel(0, 0)[3], 0, "corners outside the diamond must be transparent");
+    assert_eq!(decoded.get_pixel(decoded.width() / 2, decoded.height() / 2)[3], 255);
+
     let path = std::env::temp_dir().join("mgx-draw-map-png-test.png");
     mgx::draw_map(&rec, &parser, &path).unwrap();
     let from_disk = std::fs::read(&path).unwrap();
