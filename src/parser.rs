@@ -55,6 +55,10 @@ impl<T: AsRef<[u8]>> Parser<T> {
             rawheader_end = compressed_size as u32 + rawheader_begin;
         }
 
+        // Debug-only sanity check for the chapter offset table. Decompressing it is
+        // only useful while investigating a recording, so release builds skip this
+        // extra work; a broken chapter table does not affect the header metadata
+        // parsed below. The `bail!` is a development probe, not a release policy.
         #[cfg(debug_assertions)]
         if rawheader_begin == 8 && nextpos > 0 && (nextpos as usize).saturating_add(8) <= b.len() {
             let mut chapter_buffer = Vec::new();
