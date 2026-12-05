@@ -5,8 +5,8 @@
 //! Image output lives in [`crate::draw_map`].
 
 use crate::Record;
+use crate::error::{Error, Result};
 use crate::translations::{en, zh};
-use anyhow::Result;
 use encoding_rs::Encoding;
 use phf::phf_map;
 
@@ -92,7 +92,16 @@ impl Record {
         }
     }
 
+    /// Decodes the raw text fields (instructions, player names, chat) using the
+    /// encoding detected from the recording, falling back to GBK.
+    ///
+    /// Decoding runs only once: subsequent calls are a no-op. Reset
+    /// [`Record::encoding_decoded`] to `false` to force it again.
     pub fn convert_encoding(&mut self) {
+        if self.encoding_decoded {
+            return;
+        }
+
         let encoding_name = self.detect_encoding().unwrap_or_else(|| "GBK".to_string());
         let encoding = Encoding::for_label(encoding_name.as_bytes()).unwrap_or(encoding_rs::GBK);
 
@@ -114,6 +123,8 @@ impl Record {
                 c.content = Some(decoded.into_owned());
             }
         }
+
+        self.encoding_decoded = true;
     }
 
     /// Serializes the record to JSON without modifying it.
@@ -121,7 +132,7 @@ impl Record {
     /// Call [`Record::convert_encoding`] first if you want decoded text fields;
     /// [`Record::dump_json`] does both in one step.
     pub fn to_json(&self) -> Result<String> {
-        serde_json::to_string(self).map_err(Into::into)
+        serde_json::to_string(self).map_err(Error::from)
     }
 
     /// Decodes text fields and serializes the record to JSON.

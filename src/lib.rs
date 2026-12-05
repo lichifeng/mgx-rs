@@ -1,5 +1,8 @@
 #![doc = include_str!("../README.md")]
 
+mod error;
+pub use error::{Error, Result};
+
 mod cursor;
 mod draw_map;
 pub use draw_map::draw_map;

@@ -1,3 +1,4 @@
+use mgx::Error;
 use mgx::Version;
 use mgx::draw_map;
 use mgx::from_file;
@@ -316,4 +317,28 @@ fn open_file_defers_parsing() {
     // Path-like arguments are accepted, not just &str.
     let (from_path, _) = from_file(std::path::Path::new(filename)).unwrap();
     assert_eq!(rec.guid, from_path.guid);
+}
+
+#[test]
+fn error_kinds_are_typed() {
+    let err = from_file("tests/recs/does-not-exist.mgx").err().expect("missing file must fail");
+    assert!(matches!(err, Error::Read { .. }), "unexpected error: {err:?}");
+
+    let err = from_file("tests/recs/HD-FE.mgx2").err().expect("HD must be rejected");
+    assert!(matches!(err, Error::UnsupportedVersion), "unexpected error: {err:?}");
+
+    let err = mgx::Parser::<Vec<u8>>::new(Vec::new()).err().expect("empty input must fail");
+    assert!(matches!(err, Error::TooSmall(0)), "unexpected error: {err:?}");
+}
+
+#[test]
+fn convert_encoding_is_one_shot() {
+    let (mut rec, _) = from_file("tests/recs/aoc10a_4v4_standard_1.mgx").unwrap();
+    rec.convert_encoding();
+    assert!(rec.encoding_decoded);
+
+    // A second call is a no-op, it must not overwrite already decoded fields.
+    rec.players[1].name = Some("sentinel".to_string());
+    rec.convert_encoding();
+    assert_eq!(rec.players[1].name.as_deref(), Some("sentinel"));
 }

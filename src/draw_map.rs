@@ -1,3 +1,4 @@
+use crate::Error;
 use crate::Parser;
 use crate::Record;
 use crate::mapcolors::{MAP_COLORS, PLAYER_COLORS};
@@ -6,7 +7,19 @@ use image::Rgb;
 use imageproc::drawing::draw_filled_circle_mut;
 
 /// Generate minimap from map data. Save it to `savename.png`
-pub fn draw_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>, savename: impl AsRef<std::path::Path>) -> Result<()> {
+pub fn draw_map<T: AsRef<[u8]>>(
+    rec: &Record,
+    parser: &Parser<T>,
+    savename: impl AsRef<std::path::Path>,
+) -> crate::Result<()> {
+    draw_map_impl(rec, parser, savename).map_err(Error::from)
+}
+
+fn draw_map_impl<T: AsRef<[u8]>>(
+    rec: &Record,
+    parser: &Parser<T>,
+    savename: impl AsRef<std::path::Path>,
+) -> Result<()> {
     let offset = rec.debug.mappos.ok_or_else(|| anyhow!("No offset"))?;
 
     let src_width = rec.mapx.ok_or_else(|| anyhow!("No mapx"))? as u32;
@@ -64,6 +77,6 @@ pub fn draw_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>, savename: impl
         }
     }
 
-    img.save(savename)?;
+    img.save(savename).map_err(Error::from)?;
     Ok(())
 }

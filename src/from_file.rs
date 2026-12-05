@@ -1,5 +1,5 @@
+use crate::error::{Error, Result};
 use crate::{Parser, Record};
-use anyhow::{Context, Result};
 use std::fs;
 use std::path::Path;
 use std::time::UNIX_EPOCH;
@@ -14,7 +14,7 @@ use std::time::UNIX_EPOCH;
 /// name stored in [`Record::filename`] is lossily converted for display.
 pub fn open_file(path: impl AsRef<Path>) -> Result<(Record, Parser<Vec<u8>>)> {
     let path = path.as_ref();
-    let buffer = fs::read(path).with_context(|| format!("reading {}", path.display()))?;
+    let buffer = fs::read(path).map_err(|e| Error::read(path, e))?;
 
     let filename =
         path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());

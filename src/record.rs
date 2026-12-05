@@ -83,6 +83,12 @@ pub struct Record {
     /// Debug data used by the parser. Strip this out in output json.
     #[serde(skip)]
     pub debug: DebugInfo,
+    /// Set by [`Record::convert_encoding`]: decoding is a one-shot step, so
+    /// repeated calls (e.g. from `to_json`/`dump_json`) do not redo the work.
+    /// Reset it to `false` to force decoding again.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub encoding_decoded: bool,
 }
 
 /// Information of a player

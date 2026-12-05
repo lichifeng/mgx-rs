@@ -1,10 +1,11 @@
+use crate::Error;
 use crate::body_parser::parse_body;
 use crate::cursor::StreamCursor;
 use crate::guess_winner::guess;
 use crate::guid::calc_guid;
 use crate::record::val;
 use crate::record::*;
-use anyhow::{Ok, Result, anyhow, bail};
+use anyhow::{Result, anyhow, bail};
 use flate2::Decompress;
 use flate2::read::ZlibDecoder;
 use md5::{Digest, Md5};
@@ -34,12 +35,16 @@ pub struct Parser<T: AsRef<[u8]>> {
 
 impl<T: AsRef<[u8]>> Parser<T> {
     /// Input buffer will be consumed
-    pub fn new(src: T) -> Result<Self> {
+    pub fn new(src: T) -> crate::Result<Self> {
+        Self::new_impl(src).map_err(Error::from)
+    }
+
+    fn new_impl(src: T) -> Result<Self> {
         let md5 = format!("{:x}", Md5::digest(src.as_ref()));
 
         let b = src.as_ref();
         if b.len() < 8 {
-            bail!("File too small to be a recorded game: {} bytes", b.len());
+            return Err(Error::TooSmall(b.len()).into());
         }
         // Sometimes header length is missing(always 0x00), calculate actual header length with decompressed length is more reliable
         let mut rawheader_end = u32::from_le_bytes(b[0..4].try_into()?);
@@ -80,19 +85,23 @@ impl<T: AsRef<[u8]>> Parser<T> {
         Ok(Parser { header, body, md5 })
     }
 
-    pub fn dump_header(&self, filename: impl AsRef<std::path::Path>) -> Result<()> {
+    pub fn dump_header(&self, filename: impl AsRef<std::path::Path>) -> crate::Result<()> {
         std::fs::write(filename, self.header.data())?;
         Ok(())
     }
 
-    pub fn dump_body(&self, filename: impl AsRef<std::path::Path>) -> Result<()> {
+    pub fn dump_body(&self, filename: impl AsRef<std::path::Path>) -> crate::Result<()> {
         std::fs::write(filename, self.body.data())?;
         Ok(())
     }
 
     /// Try to extract info from the recorded game.   
     /// Parsing may not be complete. Check `None` for fields when using `Record`.
-    pub fn parse_to(&mut self, r: &mut Record) -> Result<&mut Self> {
+    pub fn parse_to(&mut self, r: &mut Record) -> crate::Result<&mut Self> {
+        self.parse_to_impl(r).map_err(Error::from)
+    }
+
+    fn parse_to_impl(&mut self, r: &mut Record) -> Result<&mut Self> {
         r.md5 = Some(self.md5.clone());
 
         let h = &mut self.header;
@@ -146,7 +155,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
 
         // This parser don't support de/hd versions
         if val!(r.versave) >= 11.7601 || val!(r.versave) < 0.0 {
-            bail!("DE/HD or higher versions are not supported");
+            return Err(Error::UnsupportedVersion.into());
         }
 
         // https://github.com/goto-bus-stop/recanalyst/blob/master/src/Analyzers/HeaderAnalyzer.php#L305
@@ -235,7 +244,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         let needle = [0x9a, 0x99, 0x99, 0x99, 0x99, 0x99, 0xf9, 0x3f];
         match h.rfind(&needle, 0..h.data().len()) {
             Some(pos) => r.debug.triggerpos = pos + needle.len(),
-            None => bail!("can't find triggerpos"),
+            None => return Err(Error::MissingSection("trigger position").into()),
         };
 
         // Skip trigger
@@ -309,7 +318,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
         let needle = [0x9d, 0xff, 0xff, 0xff];
         match h.rfind(&needle, 0..r.debug.triggerpos) {
             Some(pos) => r.debug.settingspos = pos,
-            None => bail!("can't find settingspos"),
+            None => return Err(Error::MissingSection("game settings").into()),
         };
 
         // Locate disabled techs. These offsets are relative to the settings anchor;
@@ -353,7 +362,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
                 r.debug.scenariopos =
                     pos.checked_sub(4).ok_or_else(|| anyhow!("cannot locate scenario data, match at {}", pos))?;
             }
-            None => bail!("can't find scenariopos"),
+            None => return Err(Error::MissingSection("scenario settings").into()),
         };
         h.seek(r.debug.scenariopos);
         h.mov(4);
