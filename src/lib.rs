@@ -14,4 +14,5 @@ mod body_parser;
 mod guess_winner;
 mod guid;
 mod output;
+pub use output::Lang;
 mod translations;

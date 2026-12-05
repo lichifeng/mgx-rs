@@ -54,7 +54,7 @@ println!("Encoding: {:?}", rec.detect_encoding().unwrap());
 rec.convert_encoding();
 
 // Some info like civilizations is stored as numeric raw data. `.translate()` converts these to human-readable strings. Only "zh" and "en" are supported now.
-rec.translate();
+rec.translate("zh");
 
 // Dump comprehensive info into a JSON string. Check `null` values before using them.
 // This method calls .convert_encoding() first.
@@ -73,7 +73,7 @@ let mut record = Record::new(filename, buffer.len(), last_modified);
 let mut parser = Parser::new(buffer).unwrap();
 parser.parse_to(&mut record)?;
 record.convert_encoding();
-record.translate();
+record.translate("zh");
 ```
 
 ## References

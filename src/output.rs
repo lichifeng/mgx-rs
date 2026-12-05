@@ -32,6 +32,27 @@ static ENCODING_MAP: phf::Map<&'static [u8], &'static str> = phf_map! {
     b"\xec\xa7\x80\xeb\x8f\x84\x20\xec\xa2\x85\xeb\xa5\x98" => "UTF-8"
 };
 
+/// Output language used by [`Record::translate`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    /// Chinese. Also the fallback for unrecognized language codes.
+    #[default]
+    Zh,
+    /// English
+    En,
+}
+
+impl From<&str> for Lang {
+    /// `"en"` selects English, anything else falls back to Chinese.
+    fn from(code: &str) -> Self {
+        if code.eq_ignore_ascii_case("en") {
+            Lang::En
+        } else {
+            Lang::Zh
+        }
+    }
+}
+
 impl Record {
     pub fn detect_encoding(&self) -> Option<String> {
         let instruction = self.instructions_raw.as_ref()?;
@@ -40,7 +61,12 @@ impl Record {
         })
     }
 
-    pub fn translate(&mut self, lang: &str) {
+    /// Converts numeric ids (civilization, map, speed, ...) into readable strings.
+    ///
+    /// Accepts a [`Lang`] or any string: `"en"` selects English, everything else
+    /// falls back to Chinese.
+    pub fn translate(&mut self, lang: impl Into<Lang>) {
+        let lang = lang.into();
         self.gametype = trans!(self.gametype_raw, lang, GAME_TYPES_TRANS);
         self.difficulty = trans!(self.difficulty_raw, lang, DIFFICULTIES_TRANS);
         self.revealmap = trans!(self.revealmap_raw, lang, REVEAL_MAP_TRANS);
@@ -79,9 +105,21 @@ impl Record {
         }
     }
 
+    /// Serializes the record to JSON without modifying it.
+    ///
+    /// Call [`Record::convert_encoding`] first if you want decoded text fields;
+    /// [`Record::dump_json`] does both in one step.
+    pub fn to_json(&self) -> Result<String> {
+        serde_json::to_string(self).map_err(Into::into)
+    }
+
+    /// Decodes text fields and serializes the record to JSON.
+    ///
+    /// Convenience wrapper around [`Record::convert_encoding`] +
+    /// [`Record::to_json`]; prefer the two-step form when you need control.
     pub fn dump_json(&mut self) -> Result<String> {
         self.convert_encoding();
-        serde_json::to_string(self).map_err(Into::into)
+        self.to_json()
     }
 }
 
@@ -111,7 +149,7 @@ macro_rules! trans {
     ($raw:expr, $lang:expr, $string:ident) => {
         if let Some(x) = $raw.as_ref() {
             let translated = match $lang {
-                "en" => en::$string.get(&(*x as i32)),
+                $crate::Lang::En => en::$string.get(&(*x as i32)),
                 _ => zh::$string.get(&(*x as i32)),
             };
             if let Some(y) = translated {
@@ -123,4 +161,19 @@ macro_rules! trans {
             None
         }
     };
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Lang;
+
+    #[test]
+    fn lang_from_str() {
+        assert_eq!(Lang::from("en"), Lang::En);
+        assert_eq!(Lang::from("EN"), Lang::En);
+        assert_eq!(Lang::from("zh"), Lang::Zh);
+        // Unrecognized codes keep the documented Chinese fallback.
+        assert_eq!(Lang::from("fr"), Lang::Zh);
+        assert_eq!(Lang::default(), Lang::Zh);
+    }
 }

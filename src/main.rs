@@ -1,4 +1,5 @@
 use clap::Parser;
+use mgx::Lang;
 use std::fs;
 use std::path::PathBuf;
 use std::time::UNIX_EPOCH;
@@ -68,15 +69,12 @@ fn main() {
         mgx::draw_map(&rec, &parser, map_path).unwrap_or_else(|e| fail(e));
     }
 
-    if cli.zh {
-        rec.translate("zh");
-    } else {
-        rec.translate("en");
-    }
+    rec.translate(if cli.zh { Lang::Zh } else { Lang::En });
 
     // Print JSON if -j/--json flag is set
     if cli.json {
-        match rec.dump_json() {
+        rec.convert_encoding();
+        match rec.to_json() {
             Ok(json) => println!("{}", json),
             Err(e) => fail(format!("generating JSON output: {}", e)),
         }
