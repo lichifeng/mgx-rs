@@ -42,15 +42,14 @@ pub fn guess(rec: &mut Record) -> Result<()> {
         }
     }
 
-    let winner_team: &Vec<i32>;
-    if is_subset(&resigned, &rec.teams[0]) {
-        winner_team = &rec.teams[1];
+    let winner_team = if is_subset(&resigned, &rec.teams[0]) {
+        &rec.teams[1]
     } else if is_subset(&resigned, &rec.teams[1]) {
-        winner_team = &rec.teams[0];
+        &rec.teams[0]
     } else {
         // Cannot determine winner
         return Ok(());
-    }
+    };
 
     rec.players.iter_mut().for_each(|p| {
         if p.index.as_ref().is_some_and(|idx| winner_team.contains(idx)) {

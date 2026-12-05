@@ -307,8 +307,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
         }
 
         // Lobby
-        for i in 1..9 {
-            r.players[i].teamid = h.get_u8();
+        for player in &mut r.players[1..9] {
+            player.teamid = h.get_u8();
         }
         h.mov(1);
         r.revealmap_raw = h.get_i32();
@@ -409,9 +409,9 @@ impl<T: AsRef<[u8]>> Parser<T> {
         r.difficulty_raw = h.get_i32();
         r.lockteams = h.get_bool(4);
         let mut init_search_needles = Vec::new();
-        for i in 0..9 {
-            r.players[i].index = h.get_i32();
-            r.players[i].playertype = h.get_i32();
+        for player in &mut r.players {
+            player.index = h.get_i32();
+            player.playertype = h.get_i32();
             let namelen = val!(h.peek_i32());
             let mut init_search_needle = Vec::new();
             init_search_needle.extend_from_slice((namelen as i16 + 1).to_le_bytes().as_ref());
@@ -419,7 +419,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
             init_search_needle.push(b'\0');
             init_search_needle.extend_from_slice(trail_types.as_ref());
             init_search_needles.push(init_search_needle);
-            r.players[i].name_raw = h.extract_str_l32();
+            player.name_raw = h.extract_str_l32();
         }
 
         // Find data pos in init

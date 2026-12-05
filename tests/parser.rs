@@ -195,23 +195,15 @@ fn up15_test() {
 #[test]
 fn hd_test() {
     let filename = "tests/recs/HD-FE.mgx2";
-    match from_file(filename) {
-        Err(e) => {
-            assert!(e.to_string().contains("DE/HD or higher versions are not supported"));
-        }
-        _ => (),
-    }
+    let err = from_file(filename).err().expect("HD recordings must be rejected");
+    assert!(matches!(err, Error::UnsupportedVersion), "unexpected error: {err:?}");
 }
 
 #[test]
 fn de63_test() {
     let filename = "tests/recs/de-63.0.aoe2record";
-    match from_file(filename) {
-        Err(e) => {
-            assert!(e.to_string().contains("DE/HD or higher versions are not supported"));
-        }
-        _ => (),
-    }
+    let err = from_file(filename).err().expect("DE recordings must be rejected");
+    assert!(matches!(err, Error::UnsupportedVersion), "unexpected error: {err:?}");
 }
 
 #[test]
