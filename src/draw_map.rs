@@ -12,14 +12,25 @@ pub fn draw_map<T: AsRef<[u8]>>(
     parser: &Parser<T>,
     savename: impl AsRef<std::path::Path>,
 ) -> crate::Result<()> {
-    draw_map_impl(rec, parser, savename).map_err(Error::from)
+    let img = render_map(rec, parser).map_err(Error::from)?;
+    img.save(savename).map_err(Error::from)?;
+    Ok(())
 }
 
-fn draw_map_impl<T: AsRef<[u8]>>(
-    rec: &Record,
-    parser: &Parser<T>,
-    savename: impl AsRef<std::path::Path>,
-) -> Result<()> {
+/// Render the minimap and return PNG-encoded bytes.
+///
+/// Same image as [`draw_map`], but without touching the filesystem — useful for
+/// in-memory pipelines and for WebAssembly builds.
+pub fn draw_map_png<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> crate::Result<Vec<u8>> {
+    let img = render_map(rec, parser).map_err(Error::from)?;
+
+    let mut cursor = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img).write_to(&mut cursor, image::ImageFormat::Png).map_err(Error::from)?;
+    Ok(cursor.into_inner())
+}
+
+/// Build the minimap image from the parsed map data.
+fn render_map<T: AsRef<[u8]>>(rec: &Record, parser: &Parser<T>) -> Result<image::RgbImage> {
     let offset = rec.debug.mappos.ok_or_else(|| anyhow!("No offset"))?;
 
     let src_width = rec.mapx.ok_or_else(|| anyhow!("No mapx"))? as u32;
@@ -77,6 +88,5 @@ fn draw_map_impl<T: AsRef<[u8]>>(
         }
     }
 
-    img.save(savename).map_err(Error::from)?;
-    Ok(())
+    Ok(img)
 }

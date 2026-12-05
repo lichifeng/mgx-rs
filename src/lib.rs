@@ -5,7 +5,7 @@ pub use error::{Error, Result};
 
 mod cursor;
 mod draw_map;
-pub use draw_map::draw_map;
+pub use draw_map::{draw_map, draw_map_png};
 mod from_file;
 pub use from_file::{from_file, open_file};
 mod mapcolors;

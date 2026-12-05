@@ -342,3 +342,19 @@ fn parser_sections_are_read_through_accessors() {
     assert!(!parser.body_data().is_empty());
     assert_eq!(parser.md5().len(), 32);
 }
+
+#[test]
+fn draw_map_png_matches_file_output() {
+    let filename = "tests/recs/aoc10a_4v4_standard_1.mgx";
+    let (rec, parser) = from_file(filename).unwrap();
+
+    let png = mgx::draw_map_png(&rec, &parser).unwrap();
+    assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"), "not a PNG");
+
+    let path = std::env::temp_dir().join("mgx-draw-map-png-test.png");
+    mgx::draw_map(&rec, &parser, &path).unwrap();
+    let from_disk = std::fs::read(&path).unwrap();
+    std::fs::remove_file(&path).ok();
+
+    assert_eq!(from_disk, png, "in-memory PNG differs from draw_map output");
+}
