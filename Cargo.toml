@@ -3,6 +3,7 @@ name = "mgx"
 version = "0.1.16"
 authors = ["daoyu <daoyu1024@icloud.com>"]
 edition = "2024"
+rust-version = "1.88"
 description = "A parser for Age of Empires II recorded games."
 readme = "README.md"
 homepage = "https://aocrec.com"
