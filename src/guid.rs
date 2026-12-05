@@ -1,9 +1,9 @@
 use crate::Record;
 use anyhow::Result;
-use chksum_hash_md5 as md5;
+use md5::{Digest, Md5};
 
 pub fn calc_guid(rec: &Record) -> Result<String> {
-    let mut hasher = md5::default();
+    let mut hasher = Md5::new();
 
     if let Some(verraw) = rec.verraw.as_ref() {
         hasher.update(verraw.as_bytes());
@@ -60,5 +60,5 @@ pub fn calc_guid(rec: &Record) -> Result<String> {
         }
     }
 
-    Ok(hasher.digest().to_hex_lowercase())
+    Ok(format!("{:x}", hasher.finalize()))
 }

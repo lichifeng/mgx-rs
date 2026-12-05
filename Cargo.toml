@@ -19,7 +19,7 @@ doctest = false
 [dependencies]
 anyhow = "1.0"
 boyer-moore-magiclen = "0.2"
-chksum-hash-md5 = "0.0.1"
+md-5 = "0.10"
 clap = { version = "4.6", features = ["derive"] }
 encoding_rs = "0.8"
 flate2 = "1.1"

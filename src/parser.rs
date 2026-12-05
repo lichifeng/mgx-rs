@@ -5,9 +5,9 @@ use crate::guid::calc_guid;
 use crate::record::*;
 use crate::val;
 use anyhow::{anyhow, bail, Ok, Result};
-use chksum_hash_md5 as md5;
 use flate2::read::ZlibDecoder;
 use flate2::Decompress;
+use md5::{Digest, Md5};
 use std::io::Read;
 
 /// Recorded games store item counts as plain integers. A corrupt byte can turn
@@ -35,7 +35,7 @@ pub struct Parser<T: AsRef<[u8]>> {
 impl<T: AsRef<[u8]>> Parser<T> {
     /// Input buffer will be consumed
     pub fn new(src: T) -> Result<Self> {
-        let md5 = md5::hash(&src).to_hex_lowercase();
+        let md5 = format!("{:x}", Md5::digest(src.as_ref()));
 
         let b = src.as_ref();
         if b.len() < 8 {
