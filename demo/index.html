@@ -8,6 +8,15 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
+    <div id="boot-error" class="boot-error" hidden>
+      <strong>This page must be served over HTTP.</strong>
+      Opening <code>index.html</code> directly from disk does not work — browsers block ES
+      modules and WebAssembly on <code>file://</code>. Run
+      <code>python -m http.server 8000 --directory demo</code>
+      (or <code>demo/serve.bat</code> on Windows) and open
+      <a href="http://localhost:8000/">http://localhost:8000/</a>.
+    </div>
+
     <header>
       <h1>mgx</h1>
       <p class="tagline">Age of Empires II recorded game parser — running in your browser.</p>
@@ -84,6 +93,13 @@
       </span>
     </footer>
 
-    <script type="module" src="app.js"></script>
+    <script>
+      // Runs even when the module script is blocked (e.g. file://), so the page
+      // explains why nothing happens instead of staying silent.
+      if (location.protocol === 'file:') {
+        document.getElementById('boot-error').hidden = false;
+      }
+    </script>
+    <script type="module" src="app.js" onerror="document.getElementById('boot-error').hidden = false"></script>
   </body>
 </html>

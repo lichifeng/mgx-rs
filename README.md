@@ -67,6 +67,10 @@ python -m http.server 8000 --directory demo
 # open http://localhost:8000/
 ```
 
+On Windows, `demo\serve.bat` starts the server and opens the browser. Opening
+`index.html` directly from disk does not work (browsers block ES modules and
+WebAssembly on `file://`).
+
 Drop a `.mgx` / `.mgz` / `.mgl` file to see the summary, players, raw JSON and the
 minimap. Rebuild the wasm package with `./demo/build.sh`; see `demo/README.md`.
 

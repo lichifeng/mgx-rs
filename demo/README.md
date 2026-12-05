@@ -5,15 +5,18 @@ The recording never leaves the machine — `mgx` is compiled to WebAssembly.
 
 ## Run locally
 
-From the repository root:
+A static server is required: browsers block ES modules and WebAssembly on
+`file://`, so **double-clicking `index.html` will not work**. The page detects
+this and shows a hint.
+
+Windows: double-click `serve.bat` (or run `python -m http.server 8000` in this
+folder) and open <http://localhost:8000/>.
+
+macOS / Linux:
 
 ```sh
-python -m http.server 8000 --directory demo
-# open http://localhost:8000/
+./serve.sh          # or: python3 -m http.server 8000
 ```
-
-A static server is required (opening `index.html` from the filesystem will not
-load the ES module / wasm).
 
 ## Rebuild the WebAssembly package
 

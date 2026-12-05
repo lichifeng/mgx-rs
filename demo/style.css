@@ -37,6 +37,23 @@ body {
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
+.boot-error {
+  width: min(960px, 100%);
+  margin: 0 auto 1.5rem;
+  padding: 0.9rem 1.1rem;
+  border: 1px solid var(--error);
+  border-radius: 10px;
+  background: var(--error-soft);
+  color: var(--error);
+  line-height: 1.6;
+}
+
+.boot-error code {
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  background: rgb(0 0 0 / 8%);
+}
+
 header,
 main,
 footer {
