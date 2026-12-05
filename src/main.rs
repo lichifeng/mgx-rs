@@ -1,8 +1,6 @@
 use clap::Parser;
 use mgx::Lang;
-use std::fs;
 use std::path::PathBuf;
-use std::time::UNIX_EPOCH;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -39,21 +37,10 @@ fn fail(message: impl std::fmt::Display) -> ! {
 
 fn main() {
     let cli = Cli::parse();
-    let path = cli.record_path.as_path();
 
-    let buffer = fs::read(path).unwrap_or_else(|e| fail(format!("opening {}: {}", path.display(), e)));
-
-    // Get file metadata. A missing timestamp must not abort parsing.
-    let filename =
-        path.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_else(|| path.display().to_string());
-    let last_modified = fs::metadata(path)
-        .and_then(|metadata| metadata.modified())
-        .ok()
-        .and_then(|modified| modified.duration_since(UNIX_EPOCH).ok())
-        .map_or(0, |duration| duration.as_millis());
-
-    let mut rec = mgx::Record::new(filename, buffer.len(), last_modified);
-    let mut parser = mgx::Parser::new(buffer).unwrap_or_else(|e| fail(e));
+    // Read + build the parser without parsing yet, so `--header`/`--body` dumps
+    // are still written when parsing the recording fails afterwards.
+    let (mut rec, mut parser) = mgx::open_file(&cli.record_path).unwrap_or_else(|e| fail(format!("{:#}", e)));
 
     if let Some(header_path) = cli.header.as_ref() {
         parser.dump_header(header_path).unwrap_or_else(|e| fail(format!("dumping header: {}", e)));
@@ -63,10 +50,10 @@ fn main() {
         parser.dump_body(body_path).unwrap_or_else(|e| fail(format!("dumping body: {}", e)));
     }
 
-    parser.parse_to(&mut rec).unwrap_or_else(|e| fail(e));
+    parser.parse_to(&mut rec).unwrap_or_else(|e| fail(format!("{:#}", e)));
 
     if let Some(map_path) = cli.map.as_ref() {
-        mgx::draw_map(&rec, &parser, map_path).unwrap_or_else(|e| fail(e));
+        mgx::draw_map(&rec, &parser, map_path).unwrap_or_else(|e| fail(format!("{:#}", e)));
     }
 
     rec.translate(if cli.zh { Lang::Zh } else { Lang::En });

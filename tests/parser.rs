@@ -1,6 +1,7 @@
 use mgx::Version;
 use mgx::draw_map;
 use mgx::from_file;
+use mgx::open_file;
 
 #[test]
 fn aok_trial_test() {
@@ -298,4 +299,21 @@ fn winner_detection_test() {
     let (rec, _) = from_file(filename).unwrap();
     assert!(!rec.haswinner);
     assert_eq!(rec.matchup, Some(vec![3, 3]));
+}
+
+#[test]
+fn open_file_defers_parsing() {
+    let filename = "tests/recs/aoc10a_1v1_with_winner.mgx";
+
+    let (mut rec, mut parser) = open_file(filename).unwrap();
+    // open_file only reads the bytes; nothing is parsed yet.
+    assert_eq!(rec.duration, 0);
+    assert!(rec.guid.is_none());
+
+    parser.parse_to(&mut rec).unwrap();
+    assert!(rec.guid.is_some());
+
+    // Path-like arguments are accepted, not just &str.
+    let (from_path, _) = from_file(std::path::Path::new(filename)).unwrap();
+    assert_eq!(rec.guid, from_path.guid);
 }
