@@ -577,7 +577,9 @@ impl<T: AsRef<[u8]>> Parser<T> {
                     break;
                 }
                 last_end = end;
-                let body_slice = b.src.as_ref()[start..end].to_vec();
+                // Parse the chapter in place: `parse_body` only needs `T: AsRef<[u8]>`,
+                // so a borrowed sub-slice avoids copying up to a whole chapter.
+                let body_slice = &b.src.as_ref()[start..end];
                 let mut slice_stream = StreamCursor::new(body_slice, 0);
                 parse_body(&mut slice_stream, r)?;
 
