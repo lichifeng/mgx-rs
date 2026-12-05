@@ -342,3 +342,11 @@ fn convert_encoding_is_one_shot() {
     rec.convert_encoding();
     assert_eq!(rec.players[1].name.as_deref(), Some("sentinel"));
 }
+
+#[test]
+fn parser_sections_are_read_through_accessors() {
+    let (_, parser) = from_file("tests/recs/aoc10a_1v1_with_winner.mgx").unwrap();
+    assert!(!parser.header_data().is_empty());
+    assert!(!parser.body_data().is_empty());
+    assert_eq!(parser.md5().len(), 32);
+}

@@ -27,13 +27,31 @@ fn checked_count(count: i64, remaining: usize, min_item_size: usize, what: &str)
 }
 
 /// Recorded game parser. Used to parse recorded game file
+///
+/// Fields are private; the parsed sections are exposed through
+/// [`Parser::header_data`], [`Parser::body_data`] and [`Parser::md5`].
 pub struct Parser<T: AsRef<[u8]>> {
-    pub header: StreamCursor<Vec<u8>>,
-    pub body: StreamCursor<T>,
-    pub md5: String,
+    header: StreamCursor<Vec<u8>>,
+    body: StreamCursor<T>,
+    md5: String,
 }
 
 impl<T: AsRef<[u8]>> Parser<T> {
+    /// Decompressed header section of the recording.
+    pub fn header_data(&self) -> &[u8] {
+        self.header.data()
+    }
+
+    /// Raw body section (everything after the compressed header).
+    pub fn body_data(&self) -> &[u8] {
+        self.body.data()
+    }
+
+    /// Lowercase hex MD5 checksum of the whole file.
+    pub fn md5(&self) -> &str {
+        &self.md5
+    }
+
     /// Input buffer will be consumed
     pub fn new(src: T) -> crate::Result<Self> {
         Self::new_impl(src).map_err(Error::from)
@@ -560,14 +578,14 @@ impl<T: AsRef<[u8]>> Parser<T> {
         }
 
         // Chapter offsets are stored at absolute positions 4..8 of the source buffer.
-        let src_bytes = b.src.as_ref();
+        let src_bytes = b.source();
         let mut next_chapter_pos =
             if src_bytes.len() >= 8 { u32::from_le_bytes(src_bytes[4..8].try_into()?) } else { 0 };
         if r.ver == Some(Version::AoK) || r.ver == Some(Version::AoKTrial) || next_chapter_pos == 0 {
             parse_body(b, r)?;
         } else {
-            let src_len = b.src.as_ref().len();
-            let mut start = b.pos_in_data + b.offset;
+            let src_len = b.source().len();
+            let mut start = b.absolute_pos();
             let mut end = (next_chapter_pos as usize).min(src_len);
             let mut last_end = 0usize;
             loop {
@@ -579,7 +597,7 @@ impl<T: AsRef<[u8]>> Parser<T> {
                 last_end = end;
                 // Parse the chapter in place: `parse_body` only needs `T: AsRef<[u8]>`,
                 // so a borrowed sub-slice avoids copying up to a whole chapter.
-                let body_slice = &b.src.as_ref()[start..end];
+                let body_slice = &b.source()[start..end];
                 let mut slice_stream = StreamCursor::new(body_slice, 0);
                 parse_body(&mut slice_stream, r)?;
 
@@ -588,8 +606,8 @@ impl<T: AsRef<[u8]>> Parser<T> {
                     break;
                 }
 
-                start = u32::from_le_bytes(b.src.as_ref()[end..end + 4].try_into()?) as usize;
-                next_chapter_pos = u32::from_le_bytes(b.src.as_ref()[end + 4..end + 8].try_into()?);
+                start = u32::from_le_bytes(b.source()[end..end + 4].try_into()?) as usize;
+                next_chapter_pos = u32::from_le_bytes(b.source()[end + 4..end + 8].try_into()?);
                 if next_chapter_pos == 0 {
                     end = src_len;
                 } else {

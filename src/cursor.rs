@@ -9,10 +9,13 @@ use std::cmp::min_by;
 /// Source stream is not data stream.
 /// Data stream is a part of the source stream.   
 /// Opernations should be done on the data stream.
+///
+/// Fields are private: cursor position and offset are only reachable through the
+/// methods below, so an instance can never hold an inconsistent state.
 pub struct StreamCursor<T: AsRef<[u8]>> {
-    pub src: T,
-    pub pos_in_data: usize,
-    pub offset: usize,
+    src: T,
+    pos_in_data: usize,
+    offset: usize,
 }
 
 // Due to limitation of the boyer_moore_magiclen crate, we need to implement the BMByteSearchable trait for u8 slice.
@@ -65,6 +68,16 @@ impl<T: AsRef<[u8]>> StreamCursor<T> {
     pub fn data(&self) -> &[u8] {
         let src = self.src.as_ref();
         &src[self.offset.min(src.len())..]
+    }
+
+    /// The whole source buffer, ignoring [`StreamCursor::offset`].
+    pub fn source(&self) -> &[u8] {
+        self.src.as_ref()
+    }
+
+    /// Cursor position relative to the start of the source buffer.
+    pub fn absolute_pos(&self) -> usize {
+        self.pos_in_data + self.offset
     }
 
     pub fn current(&self) -> &[u8] {

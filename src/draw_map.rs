@@ -29,7 +29,7 @@ fn draw_map_impl<T: AsRef<[u8]>>(
     }
 
     // Map data may be missing when parsing stopped early; never index past the header buffer.
-    let rawdata = parser.header.data().get(offset..).ok_or_else(|| anyhow!("Map data offset is out of range"))?;
+    let rawdata = parser.header_data().get(offset..).ok_or_else(|| anyhow!("Map data offset is out of range"))?;
     let first = *rawdata.first().ok_or_else(|| anyhow!("Map data is empty"))?;
 
     let mut img = image::RgbImage::new(src_width, src_height);
