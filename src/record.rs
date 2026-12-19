@@ -1,9 +1,10 @@
 use serde::Serialize;
 use std::fmt::Debug;
 
-/// Get value from `Option<T>` if it's Some and `anyhow::bail!` if `None`
-#[doc(hidden)]
-#[macro_export]
+/// Get value from `Option<T>` if it's Some and return an error if `None`.
+///
+/// Crate-internal: expands to `bail!`, so the calling module must have
+/// `anyhow::bail` in scope.
 macro_rules! val {
     ($x:expr) => {
         match $x {
@@ -12,6 +13,8 @@ macro_rules! val {
         }
     };
 }
+
+pub(crate) use val;
 
 /// Store information of this game extracted from the recorded game. Most fields will be `None` if not present in the recorded game or exception occurs during parsing
 #[derive(Debug, Serialize, Default)]
@@ -80,6 +83,12 @@ pub struct Record {
     /// Debug data used by the parser. Strip this out in output json.
     #[serde(skip)]
     pub debug: DebugInfo,
+    /// Set by [`Record::convert_encoding`]: decoding is a one-shot step, so
+    /// repeated calls (e.g. from `to_json`/`dump_json`) do not redo the work.
+    /// Reset it to `false` to force decoding again.
+    #[doc(hidden)]
+    #[serde(skip)]
+    pub encoding_decoded: bool,
 }
 
 /// Information of a player
@@ -160,7 +169,13 @@ pub struct DebugInfo {
 }
 
 /// Version of the recorded game
-#[derive(Debug, PartialEq, Serialize)]
+///
+/// Serialized as the variant name (e.g. `"AoC10a"`); those strings are part of
+/// the JSON contract and are pinned by a unit test. The enum is
+/// `#[non_exhaustive]`, so downstream matches must keep a wildcard arm and new
+/// versions can be added without a breaking change.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[non_exhaustive]
 pub enum Version {
     AoKTrial,
     AoK,
@@ -208,6 +223,41 @@ impl Record {
                 ..Default::default()
             },
             ..Default::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Version;
+
+    /// The serialized names are part of the JSON contract: renaming a variant
+    /// has to be a conscious decision that updates this table.
+    #[test]
+    fn version_names_are_stable() {
+        let cases = [
+            (Version::AoKTrial, "AoKTrial"),
+            (Version::AoK, "AoK"),
+            (Version::AoCTrial, "AoCTrial"),
+            (Version::AoC, "AoC"),
+            (Version::AoC10a, "AoC10a"),
+            (Version::AoC10c, "AoC10c"),
+            (Version::UP12, "UP12"),
+            (Version::UP13, "UP13"),
+            (Version::UP14, "UP14"),
+            (Version::UP14RC1, "UP14RC1"),
+            (Version::UP14RC2, "UP14RC2"),
+            (Version::UP15, "UP15"),
+            (Version::AoFE21, "AoFE21"),
+            (Version::HD, "HD"),
+            (Version::DE, "DE"),
+            (Version::MCP, "MCP"),
+            (Version::Unknown, "Unknown"),
+        ];
+
+        for (version, name) in cases {
+            let json = serde_json::to_string(&version).expect("Version must serialize");
+            assert_eq!(json, format!("\"{}\"", name));
         }
     }
 }

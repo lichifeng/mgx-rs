@@ -1,9 +1,6 @@
 use clap::Parser;
-use std::fs::{self, File};
-use std::io::Read;
-use std::path::Path;
+use mgx::Lang;
 use std::path::PathBuf;
-use std::time::UNIX_EPOCH;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -33,68 +30,45 @@ struct Cli {
     body: Option<PathBuf>,
 }
 
+fn fail(message: impl std::fmt::Display) -> ! {
+    eprintln!("Error: {}", message);
+    std::process::exit(1);
+}
+
 fn main() {
     let cli = Cli::parse();
 
-    let path = Path::new(cli.record_path.to_str().unwrap());
-    let mut file = File::open(path).unwrap_or_else(|e| {
-        eprintln!("Error opening {}: {}", path.to_string_lossy(), e);
-        std::process::exit(1);
-    });
-    let mut buffer = Vec::new();
-    file.read_to_end(&mut buffer).unwrap();
+    // Read + build the parser without parsing yet, so `--header`/`--body` dumps
+    // are still written when parsing the recording fails afterwards.
+    let (mut rec, mut parser) = mgx::open_file(&cli.record_path).unwrap_or_else(|e| fail(format!("{:#}", e)));
 
-    // Get file metadata
-    let metadata = fs::metadata(path).unwrap();
-    let filename = path.file_name().unwrap().to_string_lossy();
-    let last_modified = metadata.modified().unwrap().duration_since(UNIX_EPOCH).unwrap().as_millis();
-
-    let mut rec = mgx::Record::new(filename.into_owned(), buffer.len(), last_modified);
-    let mut parser = mgx::Parser::new(buffer).unwrap();
-
-    if let Some(header_path) = cli.header {
-        parser.dump_header(header_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error dumping header: {}", e);
-            std::process::exit(1);
-        });
+    if let Some(header_path) = cli.header.as_ref() {
+        parser.dump_header(header_path).unwrap_or_else(|e| fail(format!("dumping header: {}", e)));
     }
 
-    if let Some(body_path) = cli.body {
-        parser.dump_body(body_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error dumping body: {}", e);
-            std::process::exit(1);
-        });
+    if let Some(body_path) = cli.body.as_ref() {
+        parser.dump_body(body_path).unwrap_or_else(|e| fail(format!("dumping body: {}", e)));
     }
 
-    parser.parse_to(&mut rec).unwrap_or_else(|e| {
-        eprintln!("Error: {}", e);
-        std::process::exit(1);
-    });
+    parser.parse_to(&mut rec).unwrap_or_else(|e| fail(format!("{:#}", e)));
 
-    if let Some(map_path) = cli.map {
-        mgx::draw_map(&rec, &parser, map_path.to_str().unwrap()).unwrap_or_else(|e| {
-            eprintln!("Error: {}. Remove -m to get available data.", e);
-            std::process::exit(1);
-        });
+    if let Some(map_path) = cli.map.as_ref() {
+        mgx::draw_map(&rec, &parser, map_path).unwrap_or_else(|e| fail(format!("{:#}", e)));
     }
 
-    if cli.zh {
-        rec.translate("zh");
-    } else {
-        rec.translate("en");
-    }
+    rec.translate(if cli.zh { Lang::Zh } else { Lang::En });
 
     // Print JSON if -j/--json flag is set
     if cli.json {
-        if let Ok(json) = rec.dump_json() {
-            println!("{}", json);
-        } else {
-            eprintln!("Failed to generate JSON output");
+        rec.convert_encoding();
+        match rec.to_json() {
+            Ok(json) => println!("{}", json),
+            Err(e) => fail(format!("generating JSON output: {}", e)),
         }
     } else {
         println!("Filename: {}", rec.filename);
-        println!("   Speed: {}", rec.speed.unwrap_or("N/A".to_string()));
-        println!(" Version: {:?}", rec.ver.unwrap());
+        println!("   Speed: {}", rec.speed.unwrap_or_else(|| "N/A".to_string()));
+        println!(" Version: {}", rec.ver.as_ref().map_or_else(|| "Unknown".to_string(), |v| format!("{:?}", v)));
         println!(
             " Matchup: {}",
             rec.matchup.unwrap_or_default().iter().map(|t| t.to_string()).collect::<Vec<_>>().join("v")
@@ -105,6 +79,6 @@ fn main() {
             (rec.duration / 1000 / 60) % 60,
             (rec.duration / 1000) % 60
         );
-        println!("    GUID: {}", rec.guid.unwrap_or("N/A".to_string()));
+        println!("    GUID: {}", rec.guid.unwrap_or_else(|| "N/A".to_string()));
     }
 }

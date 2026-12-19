@@ -1,9 +1,28 @@
+//! Parser for the body (in-game command stream) of a recorded game.
+//!
+//! # Debug vs release behaviour (intentional)
+//!
+//! Recordings can be damaged: truncated, zero-padded, or carrying trailing
+//! non-game data. **Release** builds are meant to stay tolerant and extract
+//! whatever is left of such a file. **Debug** builds act as a development probe
+//! instead: they `bail!` at the exact offset of an anomaly, which is how the
+//! fixtures under `tests/recs/bugs/` were diagnosed (see e.g.
+//! `bad_sync_data_at_7272_of_body.mgz` and its `@bodypos: 7272` error).
+//!
+//! So the `#[cfg(debug_assertions)] bail!` below is deliberate, not an oversight.
+//! Two consequences worth knowing before changing it:
+//! - debug builds cannot parse these damaged files at all, and `cargo test` runs
+//!   in debug;
+//! - the release fallbacks keep reading from a possibly desynchronised position
+//!   (they do not re-synchronise the stream), so output of a damaged file is
+//!   best effort rather than guaranteed.
+
 use crate::cursor::StreamCursor;
 use crate::record::Chat;
 use crate::record::Record;
 use crate::record::Version;
-use crate::val;
-use anyhow::{bail, Ok, Result};
+use crate::record::val;
+use anyhow::{Ok, Result, bail};
 
 pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Result<()> {
     const OP_COMMAND: i32 = 0x01;
@@ -22,13 +41,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
     const COMMAND_SAVE: u8 = 0x1b;
     const COMMAND_CHAPTER: u8 = 0x20;
 
-    debug_assert!({
-        if b.remain() >= 4 {
-            val!(b.peek_i32()) == OP_SYNC
-        } else {
-            true
-        }
-    });
+    debug_assert!({ if b.remain() >= 4 { val!(b.peek_i32()) == OP_SYNC } else { true } });
 
     while b.remain() >= 8 {
         let op_type = val!(b.get_i32());
@@ -55,7 +68,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                         let idx = val!(b.get_i8());
                         b.mov(1);
                         let techid = val!(b.get_i16());
-                        
+
                         // Find the slot by matching player index
                         if let Some(slot) = r.players.iter().position(|p| p.index == Some(idx as i32)) {
                             match techid {
@@ -65,7 +78,8 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                                         r.players[slot].castletime = Some(
                                             r.duration
                                                 + match civ_raw {
-                                                    8 => 160000 / 1.10 as u32,
+                                                    // Persians research 10% faster
+                                                    8 => (160000.0 / 1.10) as u32,
                                                     _ => 160000,
                                                 },
                                         )
@@ -78,7 +92,7 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                                         r.players[slot].imperialtime = Some(
                                             r.duration
                                                 + match civ_raw {
-                                                    8 => 190000 / 1.10 as u32,
+                                                    8 => (190000.0 / 1.10) as u32,
                                                     _ => 190000,
                                                 },
                                         )
@@ -129,6 +143,10 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
             }
             OP_SYNC => {
                 let time_delta = val!(b.get_i32());
+                // Damaged recordings can carry an out-of-range delta here. Debug
+                // builds stop at the exact offset to make the file inspectable;
+                // release builds ignore the value and keep going (best effort, the
+                // stream is not re-synchronised). See the module docs above.
                 if !(0..=1000).contains(&time_delta) {
                     #[cfg(debug_assertions)]
                     bail!("Unusual time delta: {} @bodypos: {}", time_delta, b.tell() - 4);
@@ -170,6 +188,9 @@ pub fn parse_body<T: AsRef<[u8]>>(b: &mut StreamCursor<T>, r: &mut Record) -> Re
                 }
             }
             _ => {
+                // Unknown ops only show up in damaged or unsupported recordings.
+                // Debug builds report the offset (development probe); release builds
+                // ignore them so that a partial file still yields JSON.
                 #[cfg(debug_assertions)]
                 if r.ver == Some(Version::AoK)
                     || r.ver == Some(Version::AoKTrial)

@@ -1,8 +1,9 @@
 [package]
 name = "mgx"
-version = "0.1.16"
+version = "0.2.0"
 authors = ["daoyu <daoyu1024@icloud.com>"]
-edition = "2021"
+edition = "2024"
+rust-version = "1.88"
 description = "A parser for Age of Empires II recorded games."
 readme = "README.md"
 homepage = "https://aocrec.com"
@@ -11,7 +12,7 @@ documentation = "https://docs.rs/mgx"
 license = "MIT"
 keywords = ["age-of-empires", "aoc", "game-replay"]
 categories = ["games", "parsing"]
-exclude = ["tests/*", ".vscode/*", "utils/*"]
+exclude = ["tests/*", ".vscode/*", "utils/*", "wasm/*", "demo/*"]
 
 [lib]
 doctest = false
@@ -19,12 +20,17 @@ doctest = false
 [dependencies]
 anyhow = "1.0"
 boyer-moore-magiclen = "0.2"
-chksum-hash-md5 = "0.0.1"
-clap = { version = "4.5", features = ["derive"] }
-encoding_rs = "0.8.35"
+md-5 = "0.10"
+clap = { version = "4.6", features = ["derive"] }
+encoding_rs = "0.8"
 flate2 = "1.1"
-image = "0.25"
-imageproc = "0.26.0"
-phf = { version = "0.13", features = ["macros"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+imageproc = { version = "0.27", default-features = false }
+phf = { version = "0.14", features = ["macros"] }
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+thiserror = "2"
+
+[workspace]
+members = ["wasm"]
+resolver = "3"

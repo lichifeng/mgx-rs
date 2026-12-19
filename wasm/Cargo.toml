@@ -1,0 +1,15 @@
+[package]
+name = "mgx-wasm"
+version = "0.2.0"
+edition = "2024"
+rust-version = "1.88"
+description = "WebAssembly bindings for the mgx recorded-game parser"
+license = "MIT"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+mgx = { path = ".." }
+wasm-bindgen = "0.2"
